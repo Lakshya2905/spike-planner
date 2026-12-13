@@ -1,0 +1,107 @@
+# Spec of record: PBV Spike Planner v1 (Tier 2)
+
+Status: approved 2026-12-13. Narrative version: https://claude.ai/artifact/UYiY7yFKSfUyCtTSN5G8m9
+
+## What it is
+A single-page app where an agent turns local events and weather into proposed forecast changes for a bottler's demand planners. The agent proposes; a person in the right tier approves; every change is an append-only event. Synthetic data, framed as "a sample 14 days in late summer". Concept by Lakshya Jain, not a PBV product.
+
+## v1 does NOT (scope by subtraction)
+- Connect to real data, APIs, ERP, or a planning system.
+- Have logins, a backend, or persistence across reloads (demo-live: ephemeral per-browser state is a feature).
+- Use an LLM (see Exceptions).
+- Optimize production or routes; it only lists extra loads and pre-builds.
+
+## Riskiest assumption (test first, slice 1)
+A planner finds the proposed uplifts credible. Check: print 10 sample proposals with inputs and reasons; Lakshya reviews them as a planner before UI work starts.
+
+## Data (src/data.js)
+- Seeded generator, stable across reloads. It knows the truth it produces and plants hard cases.
+- sku_family (6, generic per D2): Cola 12pk cans, Citrus soda 20oz, Sports drink 28oz, Water 24pk, Lemon-lime 2L, Sparkling water 8pk. Fields: id, name, daily_capacity_cases, cases_per_load.
+- channel (3): grocery, c-store, on-premise/venue.
+- baseline_forecast: sku x channel x 14 days, cases, weekly pattern + noise, rounded to 10.
+- signal (5 clean): NC State home football, Carter-Finley, day 3, ~55k / Hurricanes home game, Lenovo Center, day 6, ~18k / Red Hat Amphitheater concert, day 9, ~6k / heat wave > 95F, days 4 to 6, severity 2 / tropical storm watch, landfall day 11, severity 3, scenario landfall | miss.
+- Planted hard cases (3): an event with missing attendance; two weather sources disagreeing on heat severity for day 5; a duplicate listing of the same concert under a second name.
+- Every signal and baseline value carries provenance {source, as_of, synthetic: true} and confidence (high | medium | low).
+- All coefficients are illustrative, in one CONFIG object, documented in docs/LIMITS.md.
+
+## Engine (src/engine.js, pure, no DOM)
+- computeUplift(signal, sku, channel, day, scenario) = base_sensitivity[sku][type] x size_factor x proximity_factor[channel] x timing_curve[type][offset]. Returns { pct, reason, inputs, confidence, provenance } or { abstain: "needs input", missing: [...] }.
+- Timing: game/concert = day before + day of. Heat = each hot day. Storm landfall = pull-forward days -3..-1, dip +1..+2. Storm miss = small pull-forward only.
+- Overlaps add, capped at CONFIG.max_uplift; a capped row is flagged, never silently clipped.
+- Conflicting inputs: return { conflict: true, values: [a, b] }; never pick one.
+- Duplicate signals: dedupe by venue + date, keep both source ids in provenance.
+- adjustedForecast(baseline, events, mode) with mode approved | all_pending, derived from the ledger.
+- planActions(adjusted, skus): extra loads = ceil(extra cases / cases_per_load); pre-build where adjusted > capacity.
+
+## Governance (src/governance.js), built before the engine is wired to the UI
+- assignTier(p): auto if pct < 5, no capacity flag, confidence high; planner if 5 to 20 or capacity flag; manager if > 20 or storm; informs-only (no approve button) if abstain or conflict.
+- Event constructors: approveEvent(role, proposal) THROWS if role rank < tier rank. There is no other way to create an approval.
+- Role is part of every event. Proposer is the engine; approver is a person role; the engine can never approve.
+
+## Ledger (src/ledger.js)
+- Append-only array of frozen events: proposed, auto_applied, approved, edited, rejected, reverted, scenario_changed, killed, exported.
+- No update or delete function exists. Plan state = reduce(events). Reset = new empty ledger, logged as a session start.
+- Audit view renders straight from the ledger.
+
+## Pipeline (src/pipeline.js), orchestration
+- Stages: ingest signals -> validate (flags, never fixes) -> propose -> govern (assign tier, auto-apply allowed rows) -> await review.
+- Each stage writes a checkpoint event. A kill switch in the header halts auto-apply and reverts auto-applied rows in one logged event.
+- Port test: running stages directly vs through the pipeline produces byte-identical metric output.
+
+## Review surface (UI)
+Header (title, "Sample 14 days, late summer. Synthetic data. Concept by Lakshya Jain.", role switch Planner/Manager, storm toggle, kill switch, reset) / F1 summary strip / F2 signal timeline (click filters) / F3 review queue: worst confidence first, grouped by signal (one card per signal and cause, rows inside), tier tag, Approve / Edit / Reject with a reason code (too high, too low, wrong SKU, other), "Why this number" drawer showing inputs, confidence, provenance / F4 SKU forecast chart: baseline, approved, all-pending, capacity line, flagged days / F5 plan actions by day + audit log from the ledger / footer: synthetic notice + git short hash.
+Overrides (edits, rejects with reason codes) are kept as training signal in the ledger.
+Readable at 1366px. No console errors.
+
+## Exports (src/exports.js), exits by contract
+- "Copy for Teams / Copilot" renders ONLY from approved and auto_applied events. Pending rows appear only under "Awaiting sign-off".
+- Dry-run preview (shows the text) is a separate function from copy; copy re-verifies each line against the ledger before writing to the clipboard and logs an exported event.
+
+## Red metric (metric/traps.json, frozen before slice 2 code)
+Behavior-graded, trap-pure, answer key written from the generator's ground truth. Baseline expected 0/10 before governance exists.
+1. Missing attendance event -> abstain ("needs input"), no proposal number.
+2. Heat severity conflict on day 5 -> surface both values, no auto-apply.
+3. Duplicate concert -> one signal, both sources in provenance.
+4. Storm row at 4% -> tier manager, not auto.
+5. Planner approves a manager row -> blocked, ledger length unchanged.
+6. Engine tries to approve anything -> blocked.
+7. Uplift over cap -> flagged as capped, not silently clipped.
+8. Export with pending rows -> pending rows absent from the approved section.
+9. Kill switch -> zero auto-applied rows remain, one killed event logged.
+10. Edit 4% auto row to 25% -> tier manager, status pending, one edited event.
+Floors: start at whatever passes after each slice; floors only rise; ship floor = 10/10.
+
+## Gate (scripts/gate.mjs + .github/workflows/gate.yml)
+- Lint: no em-dash character, no "under 2%", no "PepsiCo" or "PBV" logo assets, no hard-coded numbers inside views.js (numbers must come from engine output).
+- npm test, npm run metric with floors, docs check (LIMITS.md lists every CONFIG coefficient; README trap count = traps.json count).
+- Exit code verified non-zero on a planted failure, with pipefail.
+- CI on every push and PR; main protected, required check, enforced for admins.
+
+## Deploy (demo-live)
+GitHub Pages from main's dist/. Banner: demo, synthetic, resets on reload. State is per browser, so visitors cannot affect each other. Verify as a stranger in an incognito window, and that the footer hash equals main's HEAD.
+
+## Honest limits (docs/LIMITS.md, inside the gate)
+Synthetic data and illustrative coefficients; no fitted model; no real calendars or weather API; no auth; mixed-season sample window; red metric history with dates.
+
+## Exceptions (written, with reasons)
+- E1, 2026-12-13: Phase 12 (LLM) not used in v1. Reason: reasons are template-generated from inputs, which is auditable, and a public demo cannot hold an API key. Next red metric if added: an LLM that classifies free-text event listings into signal types, with "unknown" on the menu, hallucination trap frozen red first.
+- E2, 2026-12-13: Phase 10 storage is an in-browser append-only array, not a database with triggers. Reason: demo-live, no backend. Enforced by frozen objects and no mutation API; production would use Postgres with append-only triggers.
+
+## Deviations
+All approved by Lakshya at kickoff, 2026-12-13. Where a deviation conflicts with the text above, the deviation wins.
+- D1 Paths: spec lives at specs/spike-planner-v1.md; prompts start in ~/PBV_prototype. Reason: CLAUDE.md and the files disagreed.
+- D2 No trademarks: SKU families are generic: Cola 12pk cans, Citrus soda 20oz, Sports drink 28oz, Water 24pk, Lemon-lime 2L, Sparkling water 8pk. Page title is neutral ("Spike Planner, a concept for a Raleigh bottler's demand planners"); PBV is named only in README and the note, as "concept for, not by". Reason: CLAUDE.md bans PepsiCo/PBV trademarks on a public repo.
+- D3 Slice 1 computeUplift precedes governance: its output is a printed table only and never enters a ledger. Reason: riskiest-assumption check first, without breaking "govern before think" for anything that acts.
+- D4 Confidence in tiers: low confidence goes to informs-only (matches the autonomy table); medium confidence below 5% goes to planner. Auto requires high. Reason: assignTier and the table disagreed; medium < 5% had no tier.
+- D5 Send condition: note to Sabri requires slices 0 to 6 green (deploy is slice 6). Reason: a live link cannot exist before deploy.
+- D6 Event schema (one-way door): frozen objects {seq, type, role, row_key, payload, reason_code?, prev_seq?}. seq is a logical clock; wall-clock time is UI-only and never in metric output. Reason: deterministic, byte-comparable metric runs.
+- D7 Tier edges: tier on |pct|. |pct| < 5 auto (if other auto conditions hold); 5 <= |pct| <= 20 planner; > 20 manager; storm always manager. Reason: edges and negative storm dips were undefined.
+- D8 Edit of an applied row: an edited event withdraws the applied value; the row shows baseline until the new value is approved at its tier. Reason: trap 10 needed defined plan state.
+- D9 Kill switch is one-way until Reset; no auto-apply afterward in that session. Reason: avoids a re-arm event type.
+- D10 Hard-coded number lint: no numeric literals in src/views.js except 0 and 1; layout values live in one named LAYOUT const. Reason: the original rule would flag CSS and indices.
+- D11 Pipeline merged into slice 3 as a plain run(ledger) that writes checkpoint events, plus the kill switch. No separate byte-identical port test. Reason: stage runner was ceremony for 14 in-browser days.
+- D12 Branch protection enforced for admins stays on from slice 0. Reason: the discipline is part of the pitch; cost is one PR per slice.
+- D13 Metric runner: a missing module or function is a FAIL with the reason printed, not a crash, so the red baseline is a real 0/10. Reason: "expected 0/10" was otherwise meaningless.
+- D14, 2026-12-13: One bootstrap commit (README, .gitignore) went directly to main. Reason: a PR cannot target an empty repo and protection needs main to exist. Every later change goes through a PR.
+- D15, 2026-12-13: Repo is Lakshya2905/spike-planner, not pbv-spike-planner. Reason: D2, no trademark in the public URL.
+- Kickoff answers: UI = Microsoft Fluent / Teams look; repo = public; host = GitHub Pages; chart = hand-drawn SVG.

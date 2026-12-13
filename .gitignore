@@ -1,3 +1,5 @@
 node_modules/
 .DS_Store
 *.log
+PROJECT_MEMORY.md
+CLAUDE_CODE_PROMPTS.md
