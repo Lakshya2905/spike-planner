@@ -38,15 +38,16 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 - 2026-12-13: Kickoff. All 13 critique forks taken as recommended; recorded as spec Deviations D1 to D13 (generic SKUs and neutral title, logical-clock event schema, |pct| tiers, pipeline merged into slice 3, missing module = FAIL in the metric). Slice 4 merged into slice 3.
 - 2026-12-13: Slice 0. D14 (single bootstrap commit to main) and D15 (repo named spike-planner). Banned-phrase lint applies only to shipped files (src, docs, dist, index.html, README) because CLAUDE.md and the spec must name the phrase to ban it. Em-dash lint applies everywhere. Views lint and docs check are stubs that fail closed if their input files appear before they are implemented.
 - 2026-12-13: Lakshya chose to commit PROJECT_MEMORY.md to the public repo (names and outreach plan included, risk flagged). CLAUDE_CODE_PROMPTS.md stays local (gitignored).
+- 2026-12-13: Slice 1. Schema approved as proposed; D16 (no calendar dates, day 1 = Thu), D17 (negative storm dips), D18 (LIMITS.md in slice 6), D19 (proximity keyed by signal class then channel, internal). Capacities set to about 1.4x typical demand after the first draft flagged plain Saturdays. Riskiest assumption: Lakshya reviewed the 10 sample proposals (scripts/sample.mjs) as a planner; all 10 judged credible, reason wording kept as is.
 - 2026-12-13: Open questions answered: Fluent/Teams look, public repo, GitHub Pages, hand-drawn SVG chart.
 
 ## Current state
 | Piece | Built | Green |
 | --- | --- | --- |
 | Spec | yes | approved |
-| Repo, CI, branch protection | yes (github.com/Lakshya2905/spike-planner, public; main protected, required check gate, enforced for admins, PR required) | gate green locally; CI on slice 0 PR |
+| Repo, CI, branch protection | yes (github.com/Lakshya2905/spike-planner, public; main protected, required check gate, enforced for admins, PR required) | yes: PR #1 CI gate green on Node 20 (f505bc0), merged to main as 921e523 |
 | Red metric frozen | no | n/a |
-| Data generator + engine | no | no |
+| Data generator + engine | slice 1: seeded data, 3 planted cases, TRUTH, CONFIG, formula-only computeUplift | tests green; planted cases still wrong until slice 3 |
 | Governance + ledger | no | no |
 | Pipeline + kill switch | no | no |
 | UI + review surface | no | no |
@@ -63,7 +64,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 
 ## Next steps
 1. Kickoff done 2026-12-13.
-2. Slices 0 to 7 in CLAUDE_CODE_PROMPTS.md (slice 4 merged into 3). Slice 0 done. Next: slice 1 (synthetic data + 10 proposals for planner review), plan first.
+2. Slices 0 to 7 in CLAUDE_CODE_PROMPTS.md (slice 4 merged into 3). Slices 0 and 1 done. Next: slice 2 (freeze the 10 traps from TRUTH, red baseline), plan first.
 3. Publish, verify as a stranger, Loom, send note; log SENT in Session_Log.md and here.
 
 ## Scars
