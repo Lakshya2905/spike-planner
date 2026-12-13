@@ -1,0 +1,72 @@
+# PROJECT_MEMORY: PBV Spike Planner
+
+## Tier line
+Tier 2 professional project (upgraded from Tier 1 on 2026-12-13 at Lakshya's request). Audience: Sabri Kundakcioglu (SVP, Chief Supply Chain Officer, PBV), the Raleigh demand planning team, and public portfolio readers. Promote to Tier 3 if it becomes part of the decision-authority research.
+
+## Goal as a number
+- Red metric: 10 of 10 frozen traps pass (baseline 0 of 10 before slice 2), every run printed.
+- 100% of displayed numbers computed by src/engine; 0 hard-coded display numbers (gate check).
+- Gate green on main; CI required; demo-live URL serves the same commit hash as main.
+- Full loop (signal, proposal with reason, sign-off, plan update, audit entry) clickable in under 2 minutes by a stranger, no instructions.
+- Note to Sabri sent Mon Dec 14 2026, 8:30 to 9:30 AM ET, with the live link, if slices 0 to 6 are green (D5); otherwise send Tue Dec 15 with whatever is green and LIMITS.md honest.
+
+## Research (A4)
+- Use case: PBV Raleigh corporate has demand planning (Demand Planning Manager, Sr Demand Planning Analyst, Demand Planner, SC Planners) and a Routing Team Lead. Source: LinkedIn, Dec 11 2026; Dec 11 call with Emmie Cumby (P&C).
+- Tools: PBV uses Microsoft Copilot and Teams; some teams have Claude (Emmie, Dec 11).
+- Local signals: NC State football (Carter-Finley Stadium), Carolina Hurricanes (Lenovo Center), Red Hat Amphitheater, summer heat, hurricane season.
+- The one insight: an agent can propose spike adjustments, but who approves depends on size, reversibility, and blast radius (decision-authority research).
+- Design tokens: not captured. See Open questions.
+
+## Autonomy table (phase 3, this is the design)
+Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in v1 = recommends, except where noted, because there is no track record yet.
+| Judgment | Decision ceiling | v1 level | Why |
+| --- | --- | --- | --- |
+| Detect a signal, list affected SKUs | executes | executes | Read-only |
+| Propose uplift % with reason | recommends | recommends | Planner judges it |
+| Apply uplift < 5%, no capacity flag, confidence high | executes | executes, logged, reversible | Small and reversible |
+| Apply uplift 5 to 20% or capacity flag | recommends | recommends, planner approves | Moderate impact |
+| Apply uplift > 20% or any storm signal | recommends | recommends, manager approves | Large blast radius |
+| Any proposal with low confidence or missing input | informs | informs (abstains, "needs input") | Never a defended guess |
+| Export to Teams/Copilot | executes on approved records only | executes | Exits by contract |
+| Write to a real planning system | owns by humans | never | Out of scope, permanent human gate |
+
+## Decisions log
+- 2026-12-13: Prototype idea = event and weather demand spike planner.
+- 2026-12-13: Build in Claude Code from this folder; spec of record specs/spike-planner-v1.md.
+- 2026-12-13: Upgraded to Tier 2 (Lakshya). All 13 phases owed; exceptions written in the spec.
+- 2026-12-13: Graduation date used anywhere = May 2027. Co-op ask: spring 2027, offer by Jan 10.
+- 2026-12-13: Kickoff. All 13 critique forks taken as recommended; recorded as spec Deviations D1 to D13 (generic SKUs and neutral title, logical-clock event schema, |pct| tiers, pipeline merged into slice 3, missing module = FAIL in the metric). Slice 4 merged into slice 3.
+- 2026-12-13: Slice 0. D14 (single bootstrap commit to main) and D15 (repo named spike-planner). Banned-phrase lint applies only to shipped files (src, docs, dist, index.html, README) because CLAUDE.md and the spec must name the phrase to ban it. Em-dash lint applies everywhere. Views lint and docs check are stubs that fail closed if their input files appear before they are implemented.
+- 2026-12-13: Lakshya chose to commit PROJECT_MEMORY.md to the public repo (names and outreach plan included, risk flagged). CLAUDE_CODE_PROMPTS.md stays local (gitignored).
+- 2026-12-13: Open questions answered: Fluent/Teams look, public repo, GitHub Pages, hand-drawn SVG chart.
+
+## Current state
+| Piece | Built | Green |
+| --- | --- | --- |
+| Spec | yes | approved |
+| Repo, CI, branch protection | yes (github.com/Lakshya2905/spike-planner, public; main protected, required check gate, enforced for admins, PR required) | gate green locally; CI on slice 0 PR |
+| Red metric frozen | no | n/a |
+| Data generator + engine | no | no |
+| Governance + ledger | no | no |
+| Pipeline + kill switch | no | no |
+| UI + review surface | no | no |
+| Exports | no | no |
+| docs/LIMITS.md | no | no |
+| Demo-live deploy | no | no |
+| Sent to Sabri | no | no |
+
+## Open questions (ANSWERED 2026-12-13: 1A, 2 public, 3 GitHub Pages, 4 SVG)
+1. UI look. A (recommended): Microsoft Fluent / Teams look, so it reads as "a tab in our Teams". B: house prototype style (Sofia Sans Condensed + Instrument Sans, one vermilion accent). C: colors from a PBV site screenshot.
+2. Repo visibility: public portfolio repo (recommended, it is synthetic) or private until Sabri replies.
+3. Host: GitHub Pages (recommended, static, free) or Vercel.
+4. Chart: hand-drawn SVG (recommended, no dependency) or Chart.js.
+
+## Next steps
+1. Kickoff done 2026-12-13.
+2. Slices 0 to 7 in CLAUDE_CODE_PROMPTS.md (slice 4 merged into 3). Slice 0 done. Next: slice 1 (synthetic data + 10 proposals for planner review), plan first.
+3. Publish, verify as a stranger, Loom, send note; log SENT in Session_Log.md and here.
+
+## Scars
+- 2026-12-13: `node --test tests/` fails on Node 25 (directory treated as a module). Use bare `node --test`, which auto-discovers *.test.mjs on Node 20 and 25.
+- 2026-12-13: Writing a JS string escape for an em-dash produced the literal character in the file, and the gate caught it. Check bytes with od -c when a test needs a banned character; keep it as an escape.
+- 2026-12-13: zsh has no PIPESTATUS; verify exit codes with a direct run, not through a pipe.
