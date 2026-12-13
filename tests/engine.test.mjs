@@ -13,6 +13,14 @@ test('deterministic and does not mutate inputs', () => {
   const b = computeUplift(s, k, 'venue', 3);
   assert.deepEqual(a, b);
   assert.deepEqual(s, structuredClone(sig('football_d3')));
+  assert.deepEqual(k, structuredClone(sku('cola12')));
+});
+
+test('storm landfall day says so, not "outside timing window"', () => {
+  const p = computeUplift(sig('storm_d11'), sku('water24'), 'grocery', 11, 'landfall');
+  assert.equal(p.pct, 0);
+  assert.match(p.reason, /landfall day/);
+  assert.doesNotMatch(p.reason, /outside its timing window/);
 });
 
 test('formula: sensitivity x size x proximity x timing', () => {

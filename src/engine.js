@@ -63,7 +63,11 @@ export function computeUplift(signal, sku, channel, day, scenario = signal.scena
   const provenance = [signal.provenance, sku.provenance, CONFIG_PROV];
 
   if (timing === undefined) {
-    return { pct: 0, reason: `${signal.name}: day ${day} is outside its timing window`, inputs, confidence, provenance };
+    // Spec defines storm timing for days -3..-1 and +1..+2 only; landfall day itself carries no adjustment in v1.
+    const why = signal.type === 'storm' && offset === 0
+      ? `day ${day} is landfall day; the v1 timing curve sets no adjustment on landfall day`
+      : `day ${day} is outside its timing window`;
+    return { pct: 0, reason: `${signal.name}: ${why}`, inputs, confidence, provenance };
   }
   const pct = Math.round(sensitivity * size_factor * proximity * timing * 1000) / 10;
   const where = signal.venue ? ` at ${signal.venue}` : '';
