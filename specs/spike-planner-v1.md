@@ -104,4 +104,8 @@ All approved by Lakshya at kickoff, 2026-12-13. Where a deviation conflicts with
 - D13 Metric runner: a missing module or function is a FAIL with the reason printed, not a crash, so the red baseline is a real 0/10. Reason: "expected 0/10" was otherwise meaningless.
 - D14, 2026-12-13: One bootstrap commit (README, .gitignore) went directly to main. Reason: a PR cannot target an empty repo and protection needs main to exist. Every later change goes through a PR.
 - D15, 2026-12-13: Repo is Lakshya2905/spike-planner, not pbv-spike-planner. Reason: D2, no trademark in the public URL.
+- D16, 2026-12-13: No calendar dates. Days are 1 to 14 with weekday labels only (day 1 = Thursday). Reason: a real late-summer date would put a pro hockey home game in August.
+- D17, 2026-12-13: Storm dip rows are negative pct, tiered on |pct| per D7. Reason: the dip is a real forecast change and must be governed like any other.
+- D18, 2026-12-13: CONFIG is documented in docs/LIMITS.md in slice 6, not slice 1. Reason: creating LIMITS.md earlier trips the fail-closed docs check before it exists.
+- D19, 2026-12-13 (internal, reversible): proximity_factor is keyed by signal class then channel: events weight venue > c-store > grocery; weather weights grocery > c-store > venue. Reason: a single channel factor cannot be right for both a stadium game and a storm.
 - Kickoff answers: UI = Microsoft Fluent / Teams look; repo = public; host = GitHub Pages; chart = hand-drawn SVG.
