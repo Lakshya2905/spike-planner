@@ -1,0 +1,14 @@
+{
+  "name": "spike-planner",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Concept demand-spike planner on synthetic data. Built by Lakshya Jain; not a product of any company.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "test": "node --test",
+    "metric": "node metric/run.mjs",
+    "gate": "node scripts/gate.mjs",
+    "build": "node scripts/build.mjs"
+  }
+}
