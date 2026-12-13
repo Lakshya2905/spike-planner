@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lintFiles } from '../scripts/gate.mjs';
+import { lintFiles, docsCheck } from '../scripts/gate.mjs';
+
+test('docs check: README trap count must match traps.json', () => {
+  assert.deepEqual(docsCheck('Red metric: 0/10 traps... we freeze 10 traps', 10), []);
+  assert.equal(docsCheck('we freeze 9 traps', 10).length, 1);
+  assert.equal(docsCheck('no count here', 10).length, 1);
+});
 
 test('em-dash anywhere fails', () => {
   assert.equal(lintFiles([{ path: 'notes.md', text: 'a \u2014 b' }]).length, 1);

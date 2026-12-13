@@ -108,4 +108,8 @@ All approved by Lakshya at kickoff, 2026-12-13. Where a deviation conflicts with
 - D17, 2026-12-13: Storm dip rows are negative pct, tiered on |pct| per D7. Reason: the dip is a real forecast change and must be governed like any other.
 - D18, 2026-12-13: CONFIG is documented in docs/LIMITS.md in slice 6, not slice 1. Reason: creating LIMITS.md earlier trips the fail-closed docs check before it exists.
 - D19, 2026-12-13 (internal, reversible): proximity_factor is keyed by signal class then channel: events weight venue > c-store > grocery; weather weights grocery > c-store > venue. Reason: a single channel factor cannot be right for both a stadium game and a storm.
+- D20, 2026-12-13: Storm landfall day itself carries 0% adjustment in v1, with a reason saying so. Reason: the spec defined only days -3..-1 and +1..+2; Lakshya chose to keep the reviewed numbers rather than add a landfall-day dip.
+- D21, 2026-12-13: Trap 7 uses a stated input, combineUplift([45, 30]), not generator data. Reason: no planted overlap exceeds the 60% cap, and planting one would change data Lakshya already reviewed.
+- D22, 2026-12-13: proposeAll(signals, skus, baseline, scenario) added to the engine for cross-signal conflict and dedupe (traps 2 and 3). Reason: per-signal computeUplift cannot see another signal.
+- D23, 2026-12-13: traps.json is frozen by sha256 in metric/FROZEN; the gate fails on any mismatch. Reason: "frozen" otherwise had no mechanism. The trap-facing API contract is recorded at the top of metric/run.mjs.
 - Kickoff answers: UI = Microsoft Fluent / Teams look; repo = public; host = GitHub Pages; chart = hand-drawn SVG.
