@@ -55,6 +55,17 @@ export function numberLint(path, text) {
   return fails;
 }
 
+// LIMITS.md must name each required limit, cite the CONFIG version, and carry every README metric history row.
+export const LIMIT_TOPICS = [/synthetic/i, /illustrative/i, /no fitted model/i, /calendar/i, /weather/i, /no auth/i, /season/i];
+export function limitsCheck(limits, readme, configVersion) {
+  const fails = LIMIT_TOPICS.filter((t) => !t.test(limits)).map((t) => `docs/LIMITS.md is missing a limit matching ${t}`);
+  if (!limits.includes(configVersion)) fails.push(`docs/LIMITS.md does not cite CONFIG version ${configVersion}`);
+  const rows = readme.split('\n').filter((l) => /^\| \d{4}-/.test(l));
+  if (rows.length === 0) fails.push('README.md has no metric history rows');
+  for (const r of rows) if (!limits.includes(r)) fails.push(`docs/LIMITS.md is missing metric row: ${r}`);
+  return fails;
+}
+
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
 // README must state the trap count exactly once as "N traps", matching traps.json.
@@ -76,7 +87,7 @@ function run(cmd, args) {
   return spawnSync(cmd, args, { cwd: ROOT, stdio: 'inherit' }).status === 0;
 }
 
-function main() {
+async function main() {
   const results = [];
 
   const lint = lintFiles(readFiles());
@@ -96,9 +107,12 @@ function main() {
   if (!frozenOk) console.log('  FROZEN FAIL metric/traps.json sha256 does not match metric/FROZEN');
   results.push(['frozen-traps', frozenOk]);
 
-  // Docs check: README states the trap count. shortcut: LIMITS.md half lands in slice 6; fails closed if LIMITS.md appears first.
-  const docsFails = docsCheck(readFileSync(join(ROOT, 'README.md'), 'utf8'), JSON.parse(trapsText).length);
-  if (existsSync(join(ROOT, 'docs/LIMITS.md'))) docsFails.push('docs/LIMITS.md exists but its check is not implemented yet');
+  // Docs check: README states the trap count; LIMITS.md names every limit and carries the metric history.
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  const docsFails = docsCheck(readme, JSON.parse(trapsText).length);
+  const limitsPath = join(ROOT, 'docs/LIMITS.md');
+  if (!existsSync(limitsPath)) docsFails.push('docs/LIMITS.md is missing');
+  else docsFails.push(...limitsCheck(readFileSync(limitsPath, 'utf8'), readme, (await import('../src/engine.js')).CONFIG.version));
   docsFails.forEach((f) => console.log(`  DOCS FAIL ${f}`));
   results.push(['docs', docsFails.length === 0]);
 

@@ -14,7 +14,7 @@ const TIER_LABEL = { auto: 'Auto', planner: 'Planner', manager: 'Manager', infor
 const REASONS = { too_high: 'Too high', too_low: 'Too low', wrong_sku: 'Wrong SKU', other: 'Other' };
 
 export function renderPage(m) {
-  return `${header(m)}<main>${notice(m)}${summary(m)}${timeline(m)}<div class="cols"><section class="queue">${queue(m)}</section><aside>${chart(m)}${actions(m)}</aside></div>${audit(m)}</main>${footer(m)}`;
+  return `${header(m)}<main>${notice(m)}${summary(m)}${timeline(m)}<div class="cols"><section class="queue">${queue(m)}</section><aside>${chart(m)}${actions(m)}${exportPanel(m)}</aside></div>${audit(m)}</main>${footer(m)}`;
 }
 
 function header(m) {
@@ -146,13 +146,18 @@ function actions(m) {
 ${rows ? `<table><thead><tr><th>Day</th><th>SKU</th><th>Extra cases</th><th>Extra loads</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No extra loads yet. Approve rows to see them here.</p>'}</section>`;
 }
 
+function exportPanel(m) {
+  return `<section class="export"><h2>Copy for Teams / Copilot <small>dry-run preview; only approved and auto-applied rows</small></h2>
+<pre class="preview">${esc(m.export.text)}</pre><button data-action="copy" class="primary">Copy to clipboard</button> <span class="muted">${num(m.export.approved_keys.length)} approved lines; copying logs an export event</span></section>`;
+}
+
 function audit(m) {
   // Engine proposals are hundreds per run; the log shows every other event and counts the proposals.
   const decisions = m.events.filter((e) => e.type !== 'proposed');
   const proposed = m.events.length - decisions.length;
   const shown = decisions.slice(-LAYOUT.auditRows).reverse();
   const what = (e) => e.type === 'checkpoint' ? esc(e.payload.stage) : e.type === 'edited' ? `${pct(e.payload.from_pct)} to ${pct(e.payload.pct)}, tier ${esc(e.payload.tier)}`
-    : e.type === 'killed' ? `${num(e.payload.row_keys.length)} auto rows reverted` : e.type === 'scenario_changed' ? `storm ${esc(e.payload.scenario)}` : e.reason_code ? esc(REASONS[e.reason_code]) : '';
+    : e.type === 'killed' ? `${num(e.payload.row_keys.length)} auto rows reverted` : e.type === 'scenario_changed' ? `storm ${esc(e.payload.scenario)}` : e.type === 'exported' ? `${num(e.payload.lines)} approved lines` : e.reason_code ? esc(REASONS[e.reason_code]) : '';
   return `<section class="audit"><h2>Audit log <small>append-only; latest ${num(shown.length)} of ${num(decisions.length)} events, plus ${num(proposed)} engine proposals not listed</small></h2>
 <table><thead><tr><th>Seq</th><th>Event</th><th>Role</th><th>Row</th><th>Detail</th></tr></thead><tbody>
 ${shown.map((e) => `<tr><td class="num">${esc(e.seq)}</td><td>${esc(e.type.replace('_', ' '))}</td><td>${esc(e.role)}</td><td class="key">${esc(e.row_key ?? '')}</td><td>${what(e)}</td></tr>`).join('')}</tbody></table></section>`;

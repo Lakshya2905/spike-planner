@@ -35,3 +35,13 @@ test('D10 number lint: flags literals other than 0 and 1, ignores LAYOUT, commen
   assert.equal(numberLint('v.js', "const t = `Sample 14 days`;").length, 1);
   assert.equal(numberLint('v.js', 'const half = 0.5;').length, 1);
 });
+
+test('limitsCheck needs every topic, the CONFIG version and every README metric row', async () => {
+  const { limitsCheck } = await import('../scripts/gate.mjs');
+  const readme = '| 2026-12-13 | 10/10 | x |';
+  const good = 'synthetic illustrative no fitted model calendar weather no auth season cfg-v1\n| 2026-12-13 | 10/10 | x |';
+  assert.deepEqual(limitsCheck(good, readme, 'cfg-v1'), []);
+  assert.equal(limitsCheck(good.replace('no auth', ''), readme, 'cfg-v1').length, 1);
+  assert.equal(limitsCheck(good, readme, 'cfg-v2').length, 1);
+  assert.equal(limitsCheck(good, `${readme}\n| 2026-12-14 | 10/10 | y |`, 'cfg-v1').length, 1);
+});
