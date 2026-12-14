@@ -19,7 +19,7 @@ The sample is "14 days in late summer" with a college football game, a pro hocke
 
 ## Other simplifications
 - State lives in one browser tab and resets on reload. Visitors cannot affect each other.
-- Extra loads use the spec's formula, ceil(extra cases / cases per load), per SKU and day. A small uplift still rounds up to one load; a real plan would consolidate across SKUs.
+- Extra loads are consolidated per day: every SKU's extra cases share trucks, so loads = ceil(sum of extra cases / cases per load) (deviation D39). There is no truck routing, no mixed-pallet rules and no depot split.
 - The export copies text for Teams or Copilot. There is no integration with either.
 
 ## Red metric history

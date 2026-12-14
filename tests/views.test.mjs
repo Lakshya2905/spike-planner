@@ -61,3 +61,30 @@ test('D34: a planner sees Flag for manager, not Reject, on manager rows; a manag
   assert.match(trOf('manager'), /data-action="reject"/);
   assert.doesNotMatch(trOf('manager'), /data-action="flag"/);
 });
+
+test('D38: the first queue card is the one with the most manager decisions; cards with nothing to decide come last', () => {
+  const html = renderPage(buildModel(fresh(), ui()));
+  const cards = [...html.matchAll(/<details class="card" data-card="([^"]+)" (open)?/g)].map((x) => [x[1], !!x[2]]);
+  assert.deepEqual(cards[0], ['storm_d11|proposal', true]);
+  const firstIdle = cards.findIndex(([id]) => !id.endsWith('|proposal'));
+  assert.ok(firstIdle > 0 && cards.slice(firstIdle).every(([id]) => !id.endsWith('|proposal')), cards.map((c) => c[0]).join(' '));
+});
+
+test('the start line names a real signal, and the chart axis uses the same weekday labels as the timeline', async () => {
+  const { SIGNALS } = await import('../src/data.js');
+  const html = renderPage(buildModel(fresh(), ui()));
+  const named = html.match(/<p class="start">[\s\S]*?open the <b>([^<]+)<\/b>/)[1];
+  assert.ok(SIGNALS.some((s) => s.name === named), named);
+  assert.match(html, /<text class="ax x"[^>]*>Thu 1<\/text>/);
+  assert.match(html, /<div class="day"><b>Thu<\/b> 1<\/div>/);
+});
+
+test('the audit log lists people and system events, and only counts engine proposals and auto-applies', () => {
+  const L = fresh();
+  const html = renderPage(buildModel(L, ui()));
+  const log = html.slice(html.indexOf('<section class="audit">'));
+  assert.doesNotMatch(log, /<td>auto applied<\/td>|<td>proposed<\/td>/);
+  const n = L.events.filter((e) => e.type === 'auto_applied').length;
+  assert.ok(n > 0);
+  assert.match(log, new RegExp(`and ${n} auto-applies counted`));
+});

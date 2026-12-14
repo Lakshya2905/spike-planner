@@ -98,13 +98,20 @@ test('weather with two known, different sizes on the same days is a conflict, ev
   assert.deepEqual(venue.conflicts.map((c) => c.day), [5, 6]);
 });
 
-test('planActions: loads are ceil(extra / cases_per_load); pre-build only over capacity', async () => {
+test('D39 planActions: one row per day, SKUs share trucks, pre-build only over capacity', async () => {
   const { planActions } = await import('../src/engine.js');
-  const sku = { id: 's', cases_per_load: 100, daily_capacity_cases: 1000 };
+  const s = { id: 's', cases_per_load: 100, daily_capacity_cases: 1000 };
+  const t = { id: 't', cases_per_load: 50, daily_capacity_cases: 5000 };
   const adj = [
     { sku_id: 's', channel: 'a', day: 1, baseline: 500, cases: 650 },
     { sku_id: 's', channel: 'b', day: 1, baseline: 300, cases: 401 },
-    { sku_id: 's', channel: 'a', day: 2, baseline: 500, cases: 500 },
+    { sku_id: 't', channel: 'a', day: 1, baseline: 100, cases: 120 },
+    { sku_id: 's', channel: 'a', day: 2, baseline: 500, cases: 530 },
+    { sku_id: 't', channel: 'a', day: 2, baseline: 100, cases: 135 },
+    { sku_id: 's', channel: 'a', day: 3, baseline: 500, cases: 500 },
   ];
-  assert.deepEqual(planActions(adj, [sku]), [{ sku_id: 's', day: 1, baseline: 800, cases: 1051, extra: 251, extra_loads: 3, prebuild: true, over_by: 51 }]);
+  assert.deepEqual(planActions(adj, [s, t]), [
+    { day: 1, extra_cases: 271, extra_loads: 3, skus: [{ sku_id: 's', extra: 251, prebuild: true, over_by: 51 }, { sku_id: 't', extra: 20, prebuild: false, over_by: 0 }] },
+    { day: 2, extra_cases: 65, extra_loads: 1, skus: [{ sku_id: 's', extra: 30, prebuild: false, over_by: 0 }, { sku_id: 't', extra: 35, prebuild: false, over_by: 0 }] },
+  ]);
 });

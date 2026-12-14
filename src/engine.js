@@ -192,14 +192,21 @@ export function dailyTotals(adjusted) {
 }
 
 // Spec: extra loads = ceil(extra cases / cases_per_load); pre-build where adjusted > daily capacity.
+// D39: one row per day. Extra cases of every SKU share trucks, so loads = ceil(sum of extra / cases_per_load).
 export function planActions(adjusted, skus) {
   const byId = new Map(skus.map((k) => [k.id, k]));
-  return dailyTotals(adjusted)
-    .map((t) => {
-      const sku = byId.get(t.sku_id);
-      const extra = t.cases - t.baseline;
-      return { ...t, extra, extra_loads: extra > 0 ? Math.ceil(extra / sku.cases_per_load) : 0, prebuild: t.cases > sku.daily_capacity_cases, over_by: Math.max(0, t.cases - sku.daily_capacity_cases) };
-    })
-    .filter((a) => a.extra_loads > 0 || a.prebuild)
-    .sort((a, b) => a.day - b.day || a.sku_id.localeCompare(b.sku_id));
+  const days = new Map();
+  for (const t of dailyTotals(adjusted)) {
+    const sku = byId.get(t.sku_id);
+    const extra = t.cases - t.baseline;
+    const prebuild = t.cases > sku.daily_capacity_cases;
+    if (extra <= 0 && !prebuild) continue;
+    const d = days.get(t.day) ?? { day: t.day, skus: [], extra_cases: 0, load_share: 0 };
+    d.skus.push({ sku_id: t.sku_id, extra, prebuild, over_by: Math.max(0, t.cases - sku.daily_capacity_cases) });
+    if (extra > 0) { d.extra_cases += extra; d.load_share += extra / sku.cases_per_load; }
+    days.set(t.day, d);
+  }
+  return [...days.values()]
+    .map(({ load_share, ...d }) => ({ ...d, skus: d.skus.sort((a, b) => a.sku_id.localeCompare(b.sku_id)), extra_loads: Math.ceil(load_share - 1e-9) }))
+    .sort((a, b) => a.day - b.day);
 }
