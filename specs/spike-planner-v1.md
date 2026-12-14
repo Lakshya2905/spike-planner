@@ -112,4 +112,10 @@ All approved by Lakshya at kickoff, 2026-12-13. Where a deviation conflicts with
 - D21, 2026-12-13: Trap 7 uses a stated input, combineUplift([45, 30]), not generator data. Reason: no planted overlap exceeds the 60% cap, and planting one would change data Lakshya already reviewed.
 - D22, 2026-12-13: proposeAll(signals, skus, baseline, scenario) added to the engine for cross-signal conflict and dedupe (traps 2 and 3). Reason: per-signal computeUplift cannot see another signal.
 - D23, 2026-12-13: traps.json is frozen by sha256 in metric/FROZEN; the gate fails on any mismatch. Reason: "frozen" otherwise had no mechanism. The trap-facing API contract is recorded at the top of metric/run.mjs.
+- D24, 2026-12-13 (event log format): event types add session_started (a new ledger logs its start; Reset = new ledger) and checkpoint (one per pipeline stage). Reason: the spec asked for both behaviors but its type list lacked them.
+- D25, 2026-12-13: kill(ledger, role = 'planner'). Any person role may pull the kill switch; the engine may not. Reason: a safety action gets the lowest bar; the role is still recorded.
+- D26, 2026-12-13: exports stay in slice 6, so trap 8 stays red after slice 3 (9/10, floor 9). Reason: keep slice 3 to governance.
+- D27, 2026-12-13: rows carry signal_type and capacity_flag. Reason: assignTier needs both for the storm and capacity rules.
+- D28, 2026-12-13 (internal): the cap is symmetric, +/- max_uplift on the combined raw value, flagged as capped. Reason: a deep negative dip must not be clipped silently either.
+- D29, 2026-12-13 (internal): adjustedForecast takes (baseline, planState rows, mode) rather than raw events; rows are already a pure reduce of the ledger. Unknown mode throws.
 - Kickoff answers: UI = Microsoft Fluent / Teams look; repo = public; host = GitHub Pages; chart = hand-drawn SVG.

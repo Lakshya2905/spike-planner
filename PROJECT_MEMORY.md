@@ -41,6 +41,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 - 2026-12-13: Slice 1. Schema approved as proposed; D16 (no calendar dates, day 1 = Thu), D17 (negative storm dips), D18 (LIMITS.md in slice 6), D19 (proximity keyed by signal class then channel, internal). Capacities set to about 1.4x typical demand after the first draft flagged plain Saturdays. Riskiest assumption: Lakshya reviewed the 10 sample proposals (scripts/sample.mjs) as a planner; all 10 judged credible, reason wording kept as is.
 - 2026-12-13: Graphify review on PR #2: landfall-day reason fixed, SKU mutation test added. Missing attendance treated as 0 (not NaN) left on purpose as trap 1. D20: landfall day stays 0%.
 - 2026-12-13: Slice 2. Trap API contract approved (header of metric/run.mjs). D21 (trap 7 stated input), D22 (proposeAll), D23 (sha256 freeze). Red baseline 0/10: trap 1 on behavior, traps 2 to 10 on missing modules. Traps 5, 6 and 8 to 10 refuse to pass vacuously (they assert their precondition exists first).
+- 2026-12-13: Slice 3. D24 to D29. Metric 0/10 -> 9/10, floor 9; trap 8 waits for exports (D26). Full run: 288 rows (60 auto, 78 planner, 96 manager, 54 informs), 15 capacity-flagged, 1 merged duplicate. Sample table byte-identical to the one reviewed.
 - 2026-12-13: Open questions answered: Fluent/Teams look, public repo, GitHub Pages, hand-drawn SVG chart.
 
 ## Current state
@@ -50,8 +51,8 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 | Repo, CI, branch protection | yes (github.com/Lakshya2905/spike-planner, public; main protected, required check gate, enforced for admins, PR required) | yes: PR #1 CI gate green on Node 20 (f505bc0), merged to main as 921e523 |
 | Red metric frozen | yes: 10 traps, sha256-frozen, baseline 0/10 on 2026-12-13 | floor 0 (rises in slice 3) |
 | Data generator + engine | slice 1: seeded data, 3 planted cases, TRUTH, CONFIG, formula-only computeUplift | PR #2 CI green, merged to main as 4511279; planted cases still wrong until slice 3 |
-| Governance + ledger | no | no |
-| Pipeline + kill switch | no | no |
+| Governance + ledger | slice 3: constructors throw below tier; append accepts only unused governance drafts; no update/delete export | 41 tests; 6 deliberate mutations all caught |
+| Pipeline + kill switch | slice 3: run with 4 checkpoints; kill one-way, one event | metric 9/10, floor 9 |
 | UI + review surface | no | no |
 | Exports | no | no |
 | docs/LIMITS.md | no | no |
@@ -66,10 +67,11 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 
 ## Next steps
 1. Kickoff done 2026-12-13.
-2. Slices 0 to 7 in CLAUDE_CODE_PROMPTS.md (slice 4 merged into 3). Slices 0 to 2 done. Next: slice 3 (ledger, governance, engine finish, run/kill per D11), plan first.
+2. Slices 0 to 7 in CLAUDE_CODE_PROMPTS.md (slice 4 merged into 3). Slices 0 to 3 done (slice 4 merged into 3). Next: slice 5 (UI review surface, Fluent look), plan first.
 3. Publish, verify as a stranger, Loom, send note; log SENT in Session_Log.md and here.
 
 ## Scars
 - 2026-12-13: `node --test tests/` fails on Node 25 (directory treated as a module). Use bare `node --test`, which auto-discovers *.test.mjs on Node 20 and 25.
 - 2026-12-13: Writing a JS string escape for an em-dash produced the literal character in the file, and the gate caught it. Check bytes with od -c when a test needs a banned character; keep it as an escape.
+- 2026-12-13: Trap 05 first wrapped approveEvent and append in one catch-all, so a wiring TypeError would have read as "planner blocked" (false PASS, proven with stubs, caught by Graphify on PR #3). Catch only the exception you mean; let everything else fail loudly.
 - 2026-12-13: zsh has no PIPESTATUS; verify exit codes with a direct run, not through a pipe.

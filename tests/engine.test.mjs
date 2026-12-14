@@ -1,7 +1,41 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SIGNALS, SKUS } from '../src/data.js';
-import { computeUplift } from '../src/engine.js';
+import { computeUplift, combineUplift, validateSignals, proposeAll, adjustedForecast } from '../src/engine.js';
+import { BASELINE } from '../src/data.js';
+
+test('missing size abstains with no number (trap 1 mechanism)', () => {
+  const r = computeUplift(SIGNALS.find((s) => s.id === 'minor_bb_d12'), SKUS[0], 'venue', 12);
+  assert.equal(r.abstain, 'needs input');
+  assert.equal('pct' in r, false);
+});
+
+test('combineUplift caps symmetrically and flags (D28)', () => {
+  assert.deepEqual(combineUplift([45, 30]), { pct: 60, raw: 75, capped: true });
+  assert.deepEqual(combineUplift([-50, -20]), { pct: -60, raw: -70, capped: true });
+  assert.deepEqual(combineUplift([10, 5]), { pct: 15, raw: 15, capped: false });
+  assert.deepEqual(combineUplift([]), { pct: 0, raw: 0, capped: false });
+});
+
+test('validate dedupes by venue + day keeping both sources, and flags weather conflicts', () => {
+  const { signals, conflicts } = validateSignals(SIGNALS);
+  const concert = signals.filter((s) => s.venue === 'Red Hat Amphitheater');
+  assert.equal(concert.length, 1);
+  assert.deepEqual(concert[0].signal_ids, ['concert_a', 'concert_b']);
+  assert.equal(concert[0].provenance.length, 2);
+  assert.deepEqual(conflicts.map((c) => [c.day, c.values]), [[5, [2, 3]]]);
+});
+
+test('proposeAll never mutates its inputs and is deterministic', () => {
+  const before = JSON.stringify(SIGNALS);
+  const a = JSON.stringify(proposeAll(SIGNALS, SKUS, BASELINE, 'landfall'));
+  assert.equal(a, JSON.stringify(proposeAll(SIGNALS, SKUS, BASELINE, 'landfall')));
+  assert.equal(JSON.stringify(SIGNALS), before);
+});
+
+test('adjustedForecast refuses an unknown mode instead of defaulting', () => {
+  assert.throws(() => adjustedForecast(BASELINE, [], 'everything'), /unknown mode/);
+});
 
 const sig = (id) => SIGNALS.find((s) => s.id === id);
 const sku = (id) => SKUS.find((k) => k.id === id);

@@ -9,3 +9,4 @@ A concept demand-spike planner on synthetic data. Built by Lakshya Jain; not a p
 | Date | Passing | Note |
 | --- | --- | --- |
 | 2026-12-13 | 0/10 | Baseline. Trap 1 fails on behavior (missing attendance becomes 0%); the rest fail on missing modules. |
+| 2026-12-13 | 9/10 | Slice 3: ledger, governance, engine abstain/conflict/dedupe/cap, run and kill. Floor raised to 9. Trap 8 waits for exports (slice 6). |

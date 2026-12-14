@@ -1,0 +1,80 @@
+// Tiers, roles and the only constructors that can create ledger events.
+// A forbidden event cannot be built: the constructor throws, so append never sees it.
+
+const BRAND = new WeakSet(); // drafts built here; ledger.append accepts nothing else, once each
+export const isDraft = (e) => BRAND.has(e);
+export const consumeDraft = (e) => BRAND.delete(e);
+
+const ROLE_RANK = Object.freeze({ engine: 0, planner: 1, manager: 2 });
+const TIER_RANK = Object.freeze({ auto: 0, planner: 1, manager: 2 });
+const PEOPLE = new Set(['planner', 'manager']);
+export const REASON_CODES = Object.freeze(['too_high', 'too_low', 'wrong_sku', 'other']);
+
+function deepFreeze(o) {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    for (const v of Object.values(o)) deepFreeze(v);
+  }
+  return o;
+}
+
+function draft(type, role, row_key, payload, reason_code) {
+  const e = Object.freeze({
+    type, role, row_key: row_key ?? null,
+    payload: deepFreeze(structuredClone(payload ?? {})),
+    ...(reason_code ? { reason_code } : {}),
+  });
+  BRAND.add(e);
+  return e;
+}
+
+function requirePerson(role) {
+  if (!PEOPLE.has(role)) throw new Error(`role "${role}" is not a person role; only planner or manager may decide`);
+}
+
+// D4, D7, D27. Abstain, conflict or low confidence: informs. Storm or |pct| > 20: manager.
+// |pct| >= 5, capacity flag or less than high confidence: planner. Otherwise auto.
+export function assignTier(row) {
+  if (row.abstain || row.conflict || row.confidence === 'low') return 'informs';
+  if (typeof row.pct !== 'number') throw new Error(`row ${row.row_key ?? ''} has no pct and is not an abstain or conflict`);
+  const size = Math.abs(row.pct);
+  if (row.signal_type === 'storm' || size > 20) return 'manager';
+  if (size >= 5 || row.capacity_flag || row.confidence !== 'high') return 'planner';
+  return 'auto';
+}
+
+export const sessionStartedEvent = () => draft('session_started', 'engine', null, {});
+export const checkpointEvent = (stage, payload) => draft('checkpoint', 'engine', null, { stage, ...payload });
+export const proposedEvent = (row) => draft('proposed', 'engine', row.row_key, { row });
+
+export function autoAppliedEvent(row) {
+  if (assignTier(row) !== 'auto') throw new Error(`row ${row.row_key} is tier ${assignTier(row)}; only auto rows may be auto-applied`);
+  return draft('auto_applied', 'engine', row.row_key, { pct: row.pct });
+}
+
+export function approveEvent(role, row) {
+  requirePerson(role);
+  const tier = row.tier ?? assignTier(row);
+  if (tier === 'informs') throw new Error(`row ${row.row_key} is informs-only and cannot be approved`);
+  if (ROLE_RANK[role] < TIER_RANK[tier]) throw new Error(`${role} cannot approve a ${tier}-tier row`);
+  return draft('approved', role, row.row_key, { pct: row.pct, tier });
+}
+
+export function rejectEvent(role, row, reason_code) {
+  requirePerson(role);
+  if (!REASON_CODES.includes(reason_code)) throw new Error(`reason code must be one of ${REASON_CODES.join(', ')}`);
+  return draft('rejected', role, row.row_key, { pct: row.pct }, reason_code);
+}
+
+// D8: an edit withdraws any applied value; the row goes back to pending at its new tier.
+export function editEvent(role, row, pct) {
+  requirePerson(role);
+  if (!Number.isFinite(pct)) throw new Error('edited pct must be a number');
+  return draft('edited', role, row.row_key, { from_pct: row.pct, pct, tier: assignTier({ ...row, pct }) });
+}
+
+// D9, D25: any person may pull the kill switch; one event reverts every auto-applied row.
+export function killedEvent(role, row_keys) {
+  requirePerson(role);
+  return draft('killed', role, null, { row_keys });
+}

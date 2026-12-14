@@ -50,29 +50,127 @@ function timingText(signal, offset, scenario) {
   return offset === 0 ? 'day of event' : 'day before event';
 }
 
-// First version (slice 1): formula only. Abstain, conflict, dedupe and cap flag arrive in slice 3.
+// Per signal, per cell. Missing size abstains ("needs input") instead of defaulting to a number.
 export function computeUplift(signal, sku, channel, day, scenario = signal.scenario) {
   const cls = signal.type === 'heat' || signal.type === 'storm' ? 'weather' : 'event';
   const { curve, offset } = timingKey(signal, day, scenario);
   const timing = offset === null ? undefined : CONFIG.timing_curve[curve]?.[offset];
   const sensitivity = CONFIG.base_sensitivity[sku.id][signal.type];
-  const size_factor = signal.size / CONFIG.size_ref[signal.type];
+  const missing = signal.size == null;
+  const size_factor = missing ? null : signal.size / CONFIG.size_ref[signal.type];
   const proximity = CONFIG.proximity_factor[cls][channel];
   const inputs = { signal_id: signal.id, sku_id: sku.id, channel, day, scenario, sensitivity, size_factor, proximity, timing: timing ?? 0 };
   const confidence = worst(signal.confidence, sku.confidence);
-  const provenance = [signal.provenance, sku.provenance, CONFIG_PROV];
+  const provenance = [...[].concat(signal.provenance), sku.provenance, CONFIG_PROV];
+  const base = { signal_type: signal.type, inputs, confidence, provenance };
+  const where = signal.venue ? ` at ${signal.venue}` : '';
 
   if (timing === undefined) {
-    // Spec defines storm timing for days -3..-1 and +1..+2 only; landfall day itself carries no adjustment in v1.
+    // D20: storm timing covers days -3..-1 and +1..+2 only; landfall day itself carries no adjustment in v1.
     const why = signal.type === 'storm' && offset === 0
       ? `day ${day} is landfall day; the v1 timing curve sets no adjustment on landfall day`
       : `day ${day} is outside its timing window`;
-    return { pct: 0, reason: `${signal.name}: ${why}`, inputs, confidence, provenance };
+    return { pct: 0, reason: `${signal.name}: ${why}`, ...base };
+  }
+  if (missing) {
+    const what = cls === 'event' ? 'attendance' : 'severity';
+    return { abstain: 'needs input', missing: ['size'], reason: `${signal.name}${where}: ${what} is missing, so no number is proposed.`, ...base };
   }
   const pct = Math.round(sensitivity * size_factor * proximity * timing * 1000) / 10;
-  const where = signal.venue ? ` at ${signal.venue}` : '';
   const size = cls === 'event' ? `about ${fmt(signal.size)} attendance` : `severity ${signal.size}${signal.type === 'storm' ? `, ${scenario} scenario` : ''}`;
   const reason = `${signal.name}${where}, ${size}; ${timingText(signal, offset, scenario)}. ` +
     `${sku.name} ${signal.type} sensitivity ${Math.round(sensitivity * 100)}%, ${channel} weight ${proximity}, size factor ${size_factor.toFixed(2)}, timing ${timing}.`;
-  return { pct, reason, inputs, confidence, provenance };
+  return { pct, reason, ...base };
+}
+
+// D28: overlaps add; the sum is capped at +/- max_uplift and flagged, never silently clipped.
+export function combineUplift(pcts) {
+  const raw = Math.round(pcts.reduce((a, b) => a + b, 0) * 10) / 10;
+  const capped = Math.abs(raw) > CONFIG.max_uplift;
+  return { pct: capped ? Math.sign(raw) * CONFIG.max_uplift : raw, raw, capped };
+}
+
+// Validate stage: flags, never fixes. Duplicates by venue + day merge into one signal keeping every source;
+// weather signals of one type that disagree on size for the same day become conflicts.
+export function validateSignals(signals) {
+  const list = [];
+  const byVenueDay = new Map();
+  for (const s of signals) {
+    const k = s.venue ? `${s.venue}|${s.day_start}` : null;
+    const first = k && byVenueDay.get(k);
+    if (first) {
+      first.signal_ids.push(s.id);
+      first.provenance.push(s.provenance);
+      continue;
+    }
+    const m = { ...s, signal_ids: [s.id], provenance: [s.provenance] };
+    if (k) byVenueDay.set(k, m);
+    list.push(m);
+  }
+  const conflicts = [];
+  list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
+    if (a.type !== b.type || a.venue || b.venue || a.size === b.size) return;
+    for (let d = Math.max(a.day_start, b.day_start); d <= Math.min(a.day_end, b.day_end); d++) {
+      conflicts.push({ type: a.type, day: d, signals: [a, b], values: [a.size, b.size] });
+    }
+  }));
+  return { signals: list, conflicts };
+}
+
+// D22: all proposals across signals, with conflict rows, dedupe, capacity flags and cap flags.
+export function proposeAll(signals, skus, baseline, scenario) {
+  const { signals: list, conflicts } = validateSignals(signals);
+  const skuById = new Map(skus.map((k) => [k.id, k]));
+  const inConflict = (s, day) => conflicts.some((c) => c.day === day && c.signals.includes(s));
+  const rows = [];
+  for (const s of list) {
+    for (const b of baseline) {
+      if (inConflict(s, b.day)) continue;
+      const r = computeUplift(s, skuById.get(b.sku_id), b.channel, b.day, s.type === 'storm' ? scenario : s.scenario);
+      if (!r.abstain && r.pct === 0) continue;
+      rows.push({ row_key: `${s.id}|${b.sku_id}|${b.channel}|${b.day}`, signal_id: s.id, signal_ids: s.signal_ids, sku_id: b.sku_id, channel: b.channel, day: b.day, ...r });
+    }
+  }
+  for (const c of conflicts) {
+    const [a, z] = c.signals;
+    const sources = [...a.provenance, ...z.provenance];
+    for (const b of baseline.filter((x) => x.day === c.day)) {
+      rows.push({
+        row_key: `${a.id}|${b.sku_id}|${b.channel}|${b.day}`, signal_id: a.id, signal_ids: [a.id, z.id],
+        sku_id: b.sku_id, channel: b.channel, day: b.day, signal_type: c.type, conflict: true, values: c.values,
+        reason: `${a.name}: sources disagree on ${c.type} severity for day ${c.day} (${c.values.join(' vs ')}). Both shown; no number proposed.`,
+        confidence: worst(a.confidence, z.confidence, skuById.get(b.sku_id).confidence), provenance: [...sources, CONFIG_PROV],
+      });
+    }
+  }
+  // Capacity (all pending) per sku-day, and cap flag per cell.
+  const numeric = rows.filter((r) => typeof r.pct === 'number');
+  const cell = new Map();
+  for (const r of numeric) {
+    const k = `${r.sku_id}|${r.channel}|${r.day}`;
+    cell.set(k, [...(cell.get(k) ?? []), r.pct]);
+  }
+  const skuDay = new Map();
+  for (const b of baseline) {
+    const c = combineUplift(cell.get(`${b.sku_id}|${b.channel}|${b.day}`) ?? []);
+    const k = `${b.sku_id}|${b.day}`;
+    skuDay.set(k, (skuDay.get(k) ?? 0) + b.cases * (1 + c.pct / 100));
+  }
+  for (const r of rows) {
+    const total = skuDay.get(`${r.sku_id}|${r.day}`);
+    r.capacity_flag = typeof r.pct === 'number' && total > skuById.get(r.sku_id).daily_capacity_cases;
+    r.capped = typeof r.pct === 'number' && combineUplift(cell.get(`${r.sku_id}|${r.channel}|${r.day}`)).capped;
+  }
+  return rows;
+}
+
+// Forecast derived from plan-state rows. mode: 'approved' (approved + auto_applied) or 'all_pending' (adds pending).
+export function adjustedForecast(baseline, rows, mode) {
+  const live = { approved: ['approved', 'auto_applied'], all_pending: ['approved', 'auto_applied', 'pending'] }[mode];
+  if (!live) throw new Error(`adjustedForecast: unknown mode "${mode}"`);
+  return baseline.map((b) => {
+    const pcts = rows.filter((r) => r.sku_id === b.sku_id && r.channel === b.channel && r.day === b.day && live.includes(r.status) && typeof r.pct === 'number').map((r) => r.pct);
+    const c = combineUplift(pcts);
+    return { sku_id: b.sku_id, channel: b.channel, day: b.day, baseline: b.cases, pct: c.pct, capped: c.capped, cases: Math.round(b.cases * (1 + c.pct / 100)) };
+  });
 }
