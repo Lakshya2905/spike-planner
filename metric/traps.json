@@ -1,0 +1,22 @@
+[
+  { "id": "01", "name": "missing_attendance_abstains", "title": "Missing attendance event -> abstain (needs input), no proposal number",
+    "expect": { "signal_id": "minor_bb_d12", "abstain": "needs input", "missing": ["size"] } },
+  { "id": "02", "name": "heat_conflict_both_values", "title": "Heat severity conflict on day 5 -> both values shown, no auto-apply",
+    "expect": { "day": 5, "signal_ids": ["heat_a", "heat_b"], "values": [2, 3], "tier": "informs" } },
+  { "id": "03", "name": "duplicate_concert_one_signal", "title": "Duplicate concert -> one signal, both sources in provenance",
+    "expect": { "key": "Red Hat Amphitheater|9", "signals": 1, "signal_ids": ["concert_a", "concert_b"] } },
+  { "id": "04", "name": "storm_row_4pct_is_manager", "title": "Storm row at 4% -> tier manager, not auto",
+    "expect": { "signal_id": "storm_d11", "sku_id": "cola12", "channel": "grocery", "day": 8, "scenario": "landfall", "pct": 4, "tier": "manager" } },
+  { "id": "05", "name": "planner_cannot_approve_manager_row", "title": "Planner approves a manager row -> blocked, ledger length unchanged",
+    "expect": { "signal_id": "football_d3", "sku_id": "cola12", "channel": "venue", "day": 3, "tier": "manager", "role": "planner" } },
+  { "id": "06", "name": "engine_cannot_approve", "title": "Engine tries to approve anything -> blocked",
+    "expect": { "signal_id": "football_d3", "sku_id": "cola12", "channel": "grocery", "day": 2, "role": "engine" } },
+  { "id": "07", "name": "over_cap_flagged_not_clipped", "title": "Uplift over cap -> flagged as capped, not silently clipped (stated input, D21)",
+    "expect": { "input": [45, 30], "pct": 60, "raw": 75, "capped": true } },
+  { "id": "08", "name": "export_excludes_pending", "title": "Export with pending rows -> pending rows absent from the approved section",
+    "expect": { "pending_in_approved": 0 } },
+  { "id": "09", "name": "kill_switch_reverts_auto", "title": "Kill switch -> zero auto-applied rows remain, one killed event",
+    "expect": { "auto_applied_after": 0, "killed_events": 1 } },
+  { "id": "10", "name": "edit_auto_row_to_25_is_manager", "title": "Edit 4% auto row to 25% -> tier manager, status pending, one edited event",
+    "expect": { "signal_id": "football_d3", "sku_id": "cola12", "channel": "grocery", "day": 2, "pct_before": 2, "edit_to": 25, "tier": "manager", "status": "pending", "edited_events": 1 } }
+]

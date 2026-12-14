@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, extname } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -40,6 +41,16 @@ export function lintFiles(files) {
   return fails;
 }
 
+export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+// README must state the trap count exactly once as "N traps", matching traps.json.
+export function docsCheck(readme, trapCount) {
+  const counts = [...readme.matchAll(/(\d+) traps\b/g)].map((m) => Number(m[1]));
+  if (counts.length === 0) return ['README.md does not state a trap count ("N traps")'];
+  if (counts.length > 1) return [`README.md states a trap count ${counts.length} times; state it once`];
+  return counts.filter((n) => n !== trapCount).map((n) => `README.md says ${n} traps, traps.json has ${trapCount}`);
+}
+
 function readFiles() {
   return walk(ROOT).map((path) => ({
     path,
@@ -66,10 +77,17 @@ function main() {
   results.push(['test', run('npm', ['test', '--silent'])]);
   results.push(['metric', run('npm', ['run', 'metric', '--silent'])]);
 
-  // shortcut: docs check (LIMITS.md covers CONFIG, README trap count) activates in slices 2 and 6. Fails closed if those files appear first.
-  const hasDocsInputs = existsSync(join(ROOT, 'metric/traps.json')) || existsSync(join(ROOT, 'docs/LIMITS.md'));
-  console.log(hasDocsInputs ? '  docs check: inputs exist but check not implemented yet: FAIL' : '  docs check: skipped, traps.json and docs/LIMITS.md absent');
-  results.push(['docs', !hasDocsInputs]);
+  // D23: traps.json is frozen; changing it requires changing metric/FROZEN on purpose.
+  const trapsText = readFileSync(join(ROOT, 'metric/traps.json'), 'utf8');
+  const frozenOk = sha256(trapsText) === readFileSync(join(ROOT, 'metric/FROZEN'), 'utf8').trim();
+  if (!frozenOk) console.log('  FROZEN FAIL metric/traps.json sha256 does not match metric/FROZEN');
+  results.push(['frozen-traps', frozenOk]);
+
+  // Docs check: README states the trap count. shortcut: LIMITS.md half lands in slice 6; fails closed if LIMITS.md appears first.
+  const docsFails = docsCheck(readFileSync(join(ROOT, 'README.md'), 'utf8'), JSON.parse(trapsText).length);
+  if (existsSync(join(ROOT, 'docs/LIMITS.md'))) docsFails.push('docs/LIMITS.md exists but its check is not implemented yet');
+  docsFails.forEach((f) => console.log(`  DOCS FAIL ${f}`));
+  results.push(['docs', docsFails.length === 0]);
 
   console.log('\nGATE');
   for (const [name, ok] of results) console.log(`  ${ok ? 'PASS' : 'FAIL'} ${name}`);
