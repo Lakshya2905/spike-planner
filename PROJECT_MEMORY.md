@@ -42,6 +42,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 - 2026-12-13: Graphify review on PR #2: landfall-day reason fixed, SKU mutation test added. Missing attendance treated as 0 (not NaN) left on purpose as trap 1. D20: landfall day stays 0%.
 - 2026-12-13: Slice 2. Trap API contract approved (header of metric/run.mjs). D21 (trap 7 stated input), D22 (proposeAll), D23 (sha256 freeze). Red baseline 0/10: trap 1 on behavior, traps 2 to 10 on missing modules. Traps 5, 6 and 8 to 10 refuse to pass vacuously (they assert their precondition exists first).
 - 2026-12-13: Slice 3. D24 to D29. Metric 0/10 -> 9/10, floor 9; trap 8 waits for exports (D26). Full run: 288 rows (60 auto, 78 planner, 96 manager, 54 informs), 15 capacity-flagged, 1 merged duplicate. Sample table byte-identical to the one reviewed.
+- 2026-12-13: Slice 3.1. Graphify reviewed PR #4 after merge: 10 findings. Fixed 9 (D33 governance hole, re-run wiping decisions, kill scope, edit-to-informs, dedupe type, conflict scope, 3 weak tests); declined 1 (edit reopening a decided row is D8 as approved). Each fix undone once in a scratch copy: a test fails.
 - 2026-12-13: Open questions answered: Fluent/Teams look, public repo, GitHub Pages, hand-drawn SVG chart.
 
 ## Current state
@@ -74,4 +75,5 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 - 2026-12-13: `node --test tests/` fails on Node 25 (directory treated as a module). Use bare `node --test`, which auto-discovers *.test.mjs on Node 20 and 25.
 - 2026-12-13: Writing a JS string escape for an em-dash produced the literal character in the file, and the gate caught it. Check bytes with od -c when a test needs a banned character; keep it as an escape.
 - 2026-12-13: Trap 05 first wrapped approveEvent and append in one catch-all, so a wiring TypeError would have read as "planner blocked" (false PASS, proven with stubs, caught by Graphify on PR #3). Catch only the exception you mean; let everything else fail loudly.
+- 2026-12-13: Merged PR #4 while the non-required Graphify review was pending; it then found a real governance hole (planner edits a manager row down, then approves it). Wait for the review before merging, even when it is not a required check.
 - 2026-12-13: zsh has no PIPESTATUS; verify exit codes with a direct run, not through a pipe.

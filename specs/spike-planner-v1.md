@@ -118,4 +118,5 @@ All approved by Lakshya at kickoff, 2026-12-13. Where a deviation conflicts with
 - D27, 2026-12-13: rows carry signal_type and capacity_flag. Reason: assignTier needs both for the storm and capacity rules.
 - D28, 2026-12-13 (internal): the cap is symmetric, +/- max_uplift on the combined raw value, flagged as capped. Reason: a deep negative dip must not be clipped silently either.
 - D29, 2026-12-13 (internal): adjustedForecast takes (baseline, planState rows, mode) rather than raw events; rows are already a pure reduce of the ledger. Unknown mode throws.
+- D33, 2026-12-13: an edit never lowers a row's tier (tier = max of current and new). Reason: Graphify review on PR #4 found a planner could edit a manager row below 20% and approve it. Also from that review: re-runs keep decisions on unchanged proposals, kill reverts every auto row, dedupe keys on type, conflicts are weather-only with known sizes.
 - Kickoff answers: UI = Microsoft Fluent / Teams look; repo = public; host = GitHub Pages; chart = hand-drawn SVG.

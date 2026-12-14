@@ -90,13 +90,15 @@ export function combineUplift(pcts) {
   return { pct: capped ? Math.sign(raw) * CONFIG.max_uplift : raw, raw, capped };
 }
 
+const WEATHER = new Set(['heat', 'storm']);
+
 // Validate stage: flags, never fixes. Duplicates by venue + day merge into one signal keeping every source;
 // weather signals of one type that disagree on size for the same day become conflicts.
 export function validateSignals(signals) {
   const list = [];
   const byVenueDay = new Map();
   for (const s of signals) {
-    const k = s.venue ? `${s.venue}|${s.day_start}` : null;
+    const k = s.venue ? `${s.type}|${s.venue}|${s.day_start}` : null;
     const first = k && byVenueDay.get(k);
     if (first) {
       first.signal_ids.push(s.id);
@@ -109,7 +111,7 @@ export function validateSignals(signals) {
   }
   const conflicts = [];
   list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
-    if (a.type !== b.type || a.venue || b.venue || a.size === b.size) return;
+    if (a.type !== b.type || !WEATHER.has(a.type) || a.size == null || b.size == null || a.size === b.size) return;
     for (let d = Math.max(a.day_start, b.day_start); d <= Math.min(a.day_end, b.day_end); d++) {
       conflicts.push({ type: a.type, day: d, signals: [a, b], values: [a.size, b.size] });
     }

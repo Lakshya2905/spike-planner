@@ -43,12 +43,29 @@ test('D8: editing an approved row withdraws the applied value until re-approved'
   const L = createLedger();
   run(L);
   const r = planState(L).rows.find((x) => x.tier === 'planner' && x.pct > 0);
-  append(L, approveEvent('planner', r));
   const cell = (s) => adjustedForecast(BASELINE, s.rows, 'approved').find((c) => c.sku_id === r.sku_id && c.channel === r.channel && c.day === r.day);
+  const beforePct = cell(planState(L)).pct;
+  append(L, approveEvent('planner', r));
   const approvedPct = cell(planState(L)).pct;
-  assert.ok(approvedPct >= r.pct);
+  assert.equal(approvedPct, Math.round((beforePct + r.pct) * 10) / 10);
   append(L, editEvent('planner', planState(L).rows.find((x) => x.row_key === r.row_key), r.pct + 1));
   const after = planState(L).rows.find((x) => x.row_key === r.row_key);
   assert.equal(after.status, 'pending');
   assert.equal(cell(planState(L)).pct, Math.round((approvedPct - r.pct) * 10) / 10);
+});
+
+test('D33: a planner cannot edit a manager row down and then approve it', () => {
+  const mgr = row({ pct: 30, tier: 'manager' });
+  const e = editEvent('planner', mgr, 10);
+  assert.equal(e.payload.tier, 'manager');
+  assert.throws(() => approveEvent('planner', { ...mgr, pct: 10, tier: e.payload.tier }), /cannot approve a manager-tier row/);
+  assert.equal(editEvent('planner', row({ pct: 2, tier: 'auto' }), 25).payload.tier, 'manager');
+});
+
+test('an edit that lands in informs tier shows as informs, not pending', () => {
+  const L = createLedger();
+  run(L);
+  const r = planState(L).rows.find((x) => x.abstain);
+  append(L, editEvent('planner', r, 3));
+  assert.equal(planState(L).rows.find((x) => x.row_key === r.row_key).status, 'informs');
 });

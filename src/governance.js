@@ -70,7 +70,11 @@ export function rejectEvent(role, row, reason_code) {
 export function editEvent(role, row, pct) {
   requirePerson(role);
   if (!Number.isFinite(pct)) throw new Error('edited pct must be a number');
-  return draft('edited', role, row.row_key, { from_pct: row.pct, pct, tier: assignTier({ ...row, pct }) });
+  // D33: an edit never lowers the tier, so a planner cannot edit a manager row down and approve it.
+  const next = assignTier({ ...row, pct });
+  const cur = row.tier ?? assignTier(row);
+  const tier = next === 'informs' || !(cur in TIER_RANK) || TIER_RANK[next] >= TIER_RANK[cur] ? next : cur;
+  return draft('edited', role, row.row_key, { from_pct: row.pct, pct, tier });
 }
 
 // D9, D25: any person may pull the kill switch; one event reverts every auto-applied row.
