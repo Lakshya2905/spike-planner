@@ -4,3 +4,4 @@ node_modules/
 CLAUDE_CODE_PROMPTS.md
 dist/
 .gstack/
+.vercel/
