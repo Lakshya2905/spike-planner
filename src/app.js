@@ -5,6 +5,7 @@ import { approveEvent, editEvent, rejectEvent, flaggedEvent } from './governance
 import { createLedger, append, planState } from './ledger.js';
 import { run, kill, setScenario } from './pipeline.js';
 import { renderPage } from './views.js';
+import { renderExport, copyExport } from './exports.js';
 
 // Pure: ledger + UI state in, everything the views need out. All numbers are computed here from engine output.
 export function buildModel(L, ui) {
@@ -27,6 +28,7 @@ export function buildModel(L, ui) {
     }),
     overDays: pendingTotals.filter((t) => t.cases > capOf.get(t.sku_id)).length,
     actions: planActions(approved, SKUS),
+    export: renderExport(L),
     build: globalThis.BUILD_HASH ?? 'dev',
   };
 }
@@ -37,7 +39,8 @@ if (typeof document !== 'undefined') {
   let L;
   const reset = () => { L = createLedger(); run(L); };
   const rowOf = (key) => planState(L).rows.find((r) => r.row_key === key);
-  const render = () => { app.innerHTML = renderPage(buildModel(L, ui)); };
+  let preview = null; // the export text the person last saw; copy verifies exactly this
+  const render = () => { const m = buildModel(L, ui); preview = m.export; app.innerHTML = renderPage(m); };
   const ok = (text) => { ui.message = { kind: 'ok', text }; };
 
   function act(action, d) {
@@ -59,6 +62,12 @@ if (typeof document !== 'undefined') {
         case 'save-edit': append(L, editEvent(ui.role, rowOf(d.key), Number(d.pct))); ui.editing = null; ok('Edited: row is pending again at its new tier.'); break;
         case 'save-reject': append(L, rejectEvent(ui.role, rowOf(d.key), d.reason)); ui.rejecting = null; ok('Rejected, reason logged.'); break;
         case 'save-flag': append(L, flaggedEvent(ui.role, rowOf(d.key), d.reason)); ui.flagging = null; ok('Flagged for a manager, reason logged.'); break;
+        case 'copy':
+          copyExport(L, ui.role, preview, (t) => navigator.clipboard.writeText(t))
+            .then(() => ok(`Copied ${preview.approved_keys.length} approved lines; export logged by ${ui.role}.`))
+            .catch((err) => { ui.message = { kind: 'error', text: `Not copied: ${err.message}` }; })
+            .finally(render);
+          return;
       }
     } catch (err) {
       ui.message = { kind: 'error', text: `Blocked: ${err.message}` };

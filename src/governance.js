@@ -104,6 +104,12 @@ export function scenarioChangedEvent(role, scenario) {
   return draft('scenario_changed', role, null, { scenario });
 }
 
+// D37: an export is a person's act, logged with what left the tool.
+export function exportedEvent(role, approved_keys) {
+  requirePerson(role);
+  return draft('exported', role, null, { lines: approved_keys.length, approved_keys });
+}
+
 // D9, D25: any person may pull the kill switch; one event reverts every auto-applied row.
 export function killedEvent(role, row_keys) {
   requirePerson(role);
