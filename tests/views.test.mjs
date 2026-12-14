@@ -75,7 +75,7 @@ test('the start line names a real signal, and the chart axis uses the same weekd
   const html = renderPage(buildModel(fresh(), ui()));
   const named = html.match(/<p class="start">[\s\S]*?open the <b>([^<]+)<\/b>/)[1];
   assert.ok(SIGNALS.some((s) => s.name === named), named);
-  assert.match(html, /<text class="ax x"[^>]*>Thu 1<\/text>/);
+  assert.match(html, /<text class="ax x"[^>]*><tspan>Thu<\/tspan><tspan[^>]*>1<\/tspan><\/text>/);
   assert.match(html, /<div class="day"><b>Thu<\/b> 1<\/div>/);
 });
 
@@ -87,4 +87,13 @@ test('the audit log lists people and system events, and only counts engine propo
   const n = L.events.filter((e) => e.type === 'auto_applied').length;
   assert.ok(n > 0);
   assert.match(log, new RegExp(`and ${n} auto-applies counted`));
+});
+
+test('a11y: messages go to one permanent live region outside the redrawn app; the visual toast is hidden from screen readers', async () => {
+  const { readFileSync } = await import('node:fs');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<div id="status" class="sr-only" role="status" aria-live="polite"><\/div>\s*<div id="app">/);
+  const page = renderPage(buildModel(fresh(), ui({ message: { kind: 'ok', text: 'Approved by manager.' } })));
+  assert.match(page, /<div class="msg toast ok" aria-hidden="true">Approved by manager\.<\/div>/);
+  assert.doesNotMatch(page, /role="status"|aria-live/);
 });

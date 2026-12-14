@@ -1,7 +1,7 @@
 // Pure render functions: model in, HTML string out. No DOM, no state, no numbers of their own (D10):
 // every displayed number comes from the model, and layout values live in LAYOUT.
 export const LAYOUT = Object.freeze({
-  chart: Object.freeze({ width: 640, height: 220, padLeft: 52, padRight: 12, padTop: 12, padBottom: 28, tickCount: 4, labelGap: 6, bandCenter: 0.5 }),
+  chart: Object.freeze({ width: 460, height: 240, padLeft: 48, padRight: 8, padTop: 12, padBottom: 38, tickCount: 4, labelGap: 6, lineGap: 14, bandCenter: 0.5 }),
   queueCols: 8,
   auditRows: 40,
 });
@@ -34,7 +34,7 @@ function header(m) {
 }
 
 function notice(m) {
-  return m.ui.message ? `<div class="msg toast ${esc(m.ui.message.kind)}" role="status">${esc(m.ui.message.text)}</div>` : '';
+  return m.ui.message ? `<div class="msg toast ${esc(m.ui.message.kind)}" aria-hidden="true">${esc(m.ui.message.text)}</div>` : '';
 }
 
 function summary(m) {
@@ -144,7 +144,7 @@ ${ticks.map((t) => `<line class="grid" x1="${C.padLeft}" x2="${C.width - C.padRi
 ${series.map((d, i) => (d.over ? `<rect class="over" x="${C.padLeft + band * i}" width="${band}" y="${C.padTop}" height="${h}"/>` : '')).join('')}
 <line class="cap" x1="${C.padLeft}" x2="${C.width - C.padRight}" y1="${y(m.capacity)}" y2="${y(m.capacity)}"/>
 ${line('baseline', 'base')}${line('all_pending', 'pend')}${line('approved', 'appr')}
-${series.map((d, i) => `<text class="ax x" x="${x(i)}" y="${C.height - C.labelGap}">${esc(m.weekdayOf(d.day))} ${esc(d.day)}</text>`).join('')}
+${series.map((d, i) => `<text class="ax x" x="${x(i)}" y="${C.height - C.labelGap - C.lineGap}"><tspan>${esc(m.weekdayOf(d.day))}</tspan><tspan x="${x(i)}" dy="${C.lineGap}">${esc(d.day)}</tspan></text>`).join('')}
 </svg><p class="legend"><span class="base">Baseline</span><span class="appr">Approved</span><span class="pend">All pending</span><span class="cap">Capacity ${num(m.capacity)}</span><span class="over">Over capacity</span></p></section>`;
 }
 
