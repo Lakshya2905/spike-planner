@@ -10,7 +10,7 @@
 //   pipeline:   run(ledger); kill(ledger)
 //   exports:    renderExport(ledger) -> {text, approved_keys, pending_keys}
 //   row_key = `${signal_id}|${sku_id}|${channel}|${day}`
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { SIGNALS, SKUS, BASELINE } from '../src/data.js';
 
@@ -18,13 +18,11 @@ const dir = fileURLToPath(new URL('.', import.meta.url));
 const floors = JSON.parse(readFileSync(dir + 'floors.json', 'utf8'));
 const traps = JSON.parse(readFileSync(dir + 'traps.json', 'utf8'));
 
+// Missing means the file itself is absent; a broken import inside an existing module surfaces its own error.
 async function mod(name) {
-  try {
-    return await import(`../src/${name}.js`);
-  } catch (e) {
-    if (e.code === 'ERR_MODULE_NOT_FOUND' && e.message.includes(`src/${name}.js`)) throw new Error(`src/${name}.js not found`);
-    throw e;
-  }
+  const url = new URL(`../src/${name}.js`, import.meta.url);
+  if (!existsSync(url)) throw new Error(`src/${name}.js not found`);
+  return import(url);
 }
 async function fn(name, f) {
   const m = await mod(name);
@@ -82,9 +80,13 @@ const RUN = {
     const row = rows.find((r) => r.row_key === key(e));
     check(row && row.tier === e.tier, `row ${key(e)} not found at tier ${e.tier}`);
     const before = L.events.length;
-    let threw = false;
-    try { append(L, approveEvent(e.role, row)); } catch { threw = true; }
-    check(threw, `${e.role} approval of a ${e.tier} row did not throw`);
+    // Only the governance constructor's refusal counts; an error from append is a wiring bug, not a block.
+    let event;
+    try { event = approveEvent(e.role, row); } catch {}
+    if (event !== undefined) {
+      append(L, event);
+      throw new Error(`${e.role} approval of a ${e.tier} row was constructed (ledger ${before} -> ${L.events.length})`);
+    }
     check(L.events.length === before, `ledger length changed ${before} -> ${L.events.length}`);
   },
   async '06'(e) {

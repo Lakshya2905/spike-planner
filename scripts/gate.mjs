@@ -47,6 +47,7 @@ export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 export function docsCheck(readme, trapCount) {
   const counts = [...readme.matchAll(/(\d+) traps\b/g)].map((m) => Number(m[1]));
   if (counts.length === 0) return ['README.md does not state a trap count ("N traps")'];
+  if (counts.length > 1) return [`README.md states a trap count ${counts.length} times; state it once`];
   return counts.filter((n) => n !== trapCount).map((n) => `README.md says ${n} traps, traps.json has ${trapCount}`);
 }
 

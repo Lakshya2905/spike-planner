@@ -2,10 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { lintFiles, docsCheck } from '../scripts/gate.mjs';
 
-test('docs check: README trap count must match traps.json', () => {
-  assert.deepEqual(docsCheck('Red metric: 0/10 traps... we freeze 10 traps', 10), []);
+// Unit test of the helper only; the gate itself compares the real README against traps.json.
+test('docsCheck flags a missing, repeated or mismatched trap count', () => {
+  assert.deepEqual(docsCheck('we freeze 10 traps', 10), []);
   assert.equal(docsCheck('we freeze 9 traps', 10).length, 1);
   assert.equal(docsCheck('no count here', 10).length, 1);
+  assert.equal(docsCheck('10 traps here and 10 traps there', 10).length, 1);
 });
 
 test('em-dash anywhere fails', () => {
