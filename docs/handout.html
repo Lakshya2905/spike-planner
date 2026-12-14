@@ -59,9 +59,9 @@
       <table>
         <tr><th style="width:44%">Proposed change</th><th style="width:20%">Tier</th><th>What happens</th></tr>
         <tr><td>Under 5%, high confidence, no capacity flag</td><td><span class="chip auto">Auto</span></td><td>Applied by the agent, logged, reversible with one click</td></tr>
-        <tr><td>5 to 20%, or a truck capacity flag</td><td><span class="chip planner">Planner</span></td><td>Waits for a planner to approve, edit or reject</td></tr>
+        <tr><td>5 to 20%, a truck capacity flag, or medium confidence</td><td><span class="chip planner">Planner</span></td><td>Waits for a planner to approve, edit or reject</td></tr>
         <tr><td>Over 20%, or any storm row</td><td><span class="chip manager">Manager</span></td><td>Waits for a manager; a planner can only flag it</td></tr>
-        <tr><td>Missing or conflicting input</td><td><span class="chip informs">Needs input</span></td><td>No number at all: shows "needs input" or both values</td></tr>
+        <tr><td>Missing or conflicting input, or low confidence</td><td><span class="chip informs">Needs input</span></td><td>No number at all: shows "needs input" or both values</td></tr>
       </table>
     </section>
 
@@ -78,7 +78,7 @@
     <section>
       <h2>Why it can be trusted</h2>
       <ul>
-        <li><strong>Rules live in the code, not the screen.</strong> A planner cannot approve a manager row, and the agent cannot approve anything.</li>
+        <li><strong>Rules live in the code, not the screen.</strong> A planner cannot approve a manager row. The agent applies only small, high-confidence, reversible changes and cannot approve anything else.</li>
         <li><strong>Append-only audit log.</strong> Nothing is edited or deleted; the plan is rebuilt from the log.</li>
         <li><strong>Tested against traps.</strong> 10 of 10 deliberate failure tests pass (up from 0 of 10), on every change.</li>
       </ul>
