@@ -11,7 +11,7 @@
   .top h1 { margin: 0 0 4px; font-size: 19pt; line-height: 1.15; font-weight: 700; }
   .top p { margin: 0; font-size: 10pt; }
   .top a { color: #fff; font-weight: 600; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px 22px; margin-top: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; margin-top: 10px; }
   .full { grid-column: 1 / -1; }
   h2 { margin: 0 0 5px; font-size: 11.5pt; color: #4f52b2; border-bottom: 2px solid #e1e1f5; padding-bottom: 3px; }
   p { margin: 0 0 6px; }
@@ -25,9 +25,9 @@
   .planner { background: #fff4ce; color: #835b00; }
   .manager { background: #fde7e9; color: #a4262c; }
   .informs { background: #ededed; color: #555; }
-  .callout { background: #f7f7fc; border-left: 4px solid #5b5fc7; padding: 10px 14px; border-radius: 0 6px 6px 0; }
+  .callout { background: #f7f7fc; border-left: 4px solid #5b5fc7; padding: 8px 14px; border-radius: 0 6px 6px 0; }
   .callout strong { color: #4f52b2; }
-  .foot { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e0e0e0; font-size: 8.5pt; color: #616161; }
+  .foot { margin-top: 6px; padding-top: 5px; border-top: 1px solid #e0e0e0; font-size: 8.5pt; color: #616161; }
 </style>
 </head>
 <body>
@@ -74,10 +74,9 @@
     <section>
       <h2>Why it can be trusted</h2>
       <ul>
-        <li><strong>Rules live in the code, not the screen.</strong> A planner cannot approve a manager row. The system applies only small, high-confidence, reversible changes and cannot approve anything else.</li>
+        <li><strong>Rules live in the code, not the screen.</strong> A planner cannot approve a manager row; the system auto-applies only small, reversible changes. What it learns from past events waits for a manager.</li>
         <li><strong>Append-only audit log.</strong> Nothing is edited or deleted; the plan is rebuilt from the log.</li>
         <li><strong>Measured, not assumed.</strong> Approving every proposal cuts WMAPE from 6.4% to 3.1% (+3.4 pts FVA); a planted bad override shows up as a cell that got worse. 15 of 15 trap tests pass.</li>
-        <li><strong>Learns, with sign-off.</strong> Past events nudge each SKU's sensitivity by exponential smoothing (alpha 0.3, steps capped at 25%); a coefficient change moves many rows at once, so it sits outside the row table above and always needs a manager; the kill switch reverts it. Thin history (storms) abstains.</li>
       </ul>
     </section>
 
