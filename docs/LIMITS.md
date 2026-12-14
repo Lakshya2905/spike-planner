@@ -21,6 +21,7 @@ The sample is "14 days in late summer" with a college football game, a pro hocke
 - State lives in one browser tab and resets on reload. Visitors cannot affect each other.
 - Extra loads are consolidated per day: every SKU's extra cases share trucks, so loads = ceil(sum of extra cases / cases per load) (deviation D39). There is no truck routing, no mixed-pallet rules and no depot split.
 - The export copies text for Teams or Copilot. There is no integration with either.
+- Actuals for the back-test (FVA, WMAPE, bias) are synthetic too: built from the true signals times an illustrative realized share per signal, plus seeded noise of 4% (deviation D41). They assume the storm landed, so switching to "storm misses" is scored against a landfall that happened. A real back-test needs history across many events, not one sample fortnight.
 
 ## Red metric history
 | Date | Passing | Note |
@@ -28,3 +29,4 @@ The sample is "14 days in late summer" with a college football game, a pro hocke
 | 2026-12-13 | 0/10 | Baseline. Trap 1 fails on behavior (missing attendance becomes 0%); the rest fail on missing modules. |
 | 2026-12-13 | 9/10 | Slice 3: ledger, governance, engine abstain/conflict/dedupe/cap, run and kill. Floor raised to 9. Trap 8 waits for exports (slice 6). |
 | 2026-12-13 | 10/10 | Slice 6: exports built only from approved and auto-applied rows (trap 8). Floor raised to 10. |
+| 2026-12-13 | 12/12 | Slice 8: synthetic actuals and FVA, WMAPE and bias (traps 11 and 12, red first at 10/12). Floor raised to 12. |

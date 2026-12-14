@@ -6,9 +6,9 @@
 <style>
   @page { size: letter; margin: 0.45in 0.6in; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  body { margin: 0; font: 10.5pt/1.42 "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #242424; }
+  body { margin: 0; font: 10pt/1.38 "Segoe UI", -apple-system, "Helvetica Neue", Arial, sans-serif; color: #242424; }
   .top { background: #5b5fc7; color: #fff; padding: 16px 20px 14px; border-radius: 6px; }
-  .top h1 { margin: 0 0 4px; font-size: 21pt; line-height: 1.15; font-weight: 700; }
+  .top h1 { margin: 0 0 4px; font-size: 19pt; line-height: 1.15; font-weight: 700; }
   .top p { margin: 0; font-size: 10pt; }
   .top a { color: #fff; font-weight: 600; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px 22px; margin-top: 12px; }
@@ -16,7 +16,7 @@
   h2 { margin: 0 0 5px; font-size: 11.5pt; color: #4f52b2; border-bottom: 2px solid #e1e1f5; padding-bottom: 3px; }
   p { margin: 0 0 6px; }
   ol, ul { margin: 0; padding-left: 18px; }
-  li { margin-bottom: 4px; }
+  li { margin-bottom: 3px; }
   table { width: 100%; border-collapse: collapse; font-size: 10pt; }
   th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #e0e0e0; vertical-align: top; }
   th { background: #f3f3fb; font-weight: 600; }
@@ -32,33 +32,29 @@
 </head>
 <body>
   <div class="top">
-    <h1>Spike Planner: who signs off on an agent's forecast change?</h1>
+    <h1>Spike Planner: demand sensing for event spikes, with override governance</h1>
     <p>A working concept on synthetic data, built by Lakshya Jain. Not a product of, or affiliated with, any company.
-    Try it in two minutes: <a href="https://lakshya2905.github.io/spike-planner/">lakshya2905.github.io/spike-planner</a></p>
+    Try it in two minutes: <a href="https://spike-planner-sigma.vercel.app/">spike-planner-sigma.vercel.app</a></p>
   </div>
 
   <div class="grid">
     <section>
       <h2>The problem</h2>
-      <p>Local events move demand: game days, concerts, heat waves and hurricane watches. An agent can spot them and propose forecast changes faster than a planner can.</p>
-      <p>The hard question is not the forecast. It is <strong>who should approve each change</strong>, and how to stop a bad one quickly.</p>
+      <p>Game days, concerts, heat waves and hurricane watches move demand, and a statistical baseline misses them: here it <strong>under-forecasts by 4.4%</strong>.</p>
+      <p>Overrides fix that only if they are sized well, signed off by the right person, and <strong>scored against actuals</strong>.</p>
     </section>
 
     <section>
-      <h2>The idea it tests</h2>
-      <p>Who approves depends on three things:</p>
-      <ul>
-        <li><strong>Size:</strong> how big the change is.</li>
-        <li><strong>Reversibility:</strong> how easy it is to undo.</li>
-        <li><strong>Reach:</strong> how far a mistake would spread.</li>
-      </ul>
+      <h2>How each number is built and scored</h2>
+      <p><strong>Uplift</strong> = SKU sensitivity &times; event size &times; channel weight &times; timing.<br>Water 24pk, storm, grocery, day before landfall: 0.40 &times; 1.00 &times; 1.00 &times; 1.00 = <strong>+40%</strong>, 3,400 to 4,760 cases.</p>
+      <p><strong>Scored</strong> against actuals: WMAPE, bias, and <strong>forecast value add</strong> (error removed vs the baseline). Capacity flags pre-builds.</p>
     </section>
 
     <section class="full">
       <h2>The approval rule</h2>
       <table>
         <tr><th style="width:44%">Proposed change</th><th style="width:20%">Tier</th><th>What happens</th></tr>
-        <tr><td>Under 5%, high confidence, no capacity flag</td><td><span class="chip auto">Auto</span></td><td>Applied by the agent, logged, reversible with one click</td></tr>
+        <tr><td>Under 5%, high confidence, no capacity flag</td><td><span class="chip auto">Auto</span></td><td>Applied automatically, logged, reversible with one click</td></tr>
         <tr><td>5 to 20%, a truck capacity flag, or medium confidence</td><td><span class="chip planner">Planner</span></td><td>Waits for a planner to approve, edit or reject</td></tr>
         <tr><td>Over 20%, or any storm row</td><td><span class="chip manager">Manager</span></td><td>Waits for a manager; a planner can only flag it</td></tr>
         <tr><td>Missing or conflicting input, or low confidence</td><td><span class="chip informs">Needs input</span></td><td>No number at all: shows "needs input" or both values</td></tr>
@@ -78,19 +74,19 @@
     <section>
       <h2>Why it can be trusted</h2>
       <ul>
-        <li><strong>Rules live in the code, not the screen.</strong> A planner cannot approve a manager row. The agent applies only small, high-confidence, reversible changes and cannot approve anything else.</li>
+        <li><strong>Rules live in the code, not the screen.</strong> A planner cannot approve a manager row. The system applies only small, high-confidence, reversible changes and cannot approve anything else.</li>
         <li><strong>Append-only audit log.</strong> Nothing is edited or deleted; the plan is rebuilt from the log.</li>
-        <li><strong>Tested against traps.</strong> 10 of 10 deliberate failure tests pass (up from 0 of 10), on every change.</li>
+        <li><strong>Measured, not assumed.</strong> Approving every proposal cuts WMAPE from 6.5% to 3.1% (+3.4 pts FVA); a planted bad override shows up as a cell that got worse. 12 of 12 trap tests pass.</li>
       </ul>
     </section>
 
     <section class="full callout">
-      <strong>The takeaway:</strong> let the agent do the fast, small, reversible work on its own, and route every big or risky change to the person who owns that risk, with the reason and sources in front of them.
+      <strong>The takeaway:</strong> small, reversible overrides apply on their own; big or risky ones go to the person who owns that risk, with the formula and sources in front of them; and every override is judged by forecast value add, not by opinion.
     </section>
   </div>
 
   <div class="foot">
-    Synthetic data and illustrative coefficients only: no real system, no login, no real figures. Limits are listed in docs/LIMITS.md at github.com/Lakshya2905/spike-planner.
+    Synthetic data, synthetic actuals and illustrative coefficients only: no real system, no login, no real figures. Limits are listed in docs/LIMITS.md at github.com/Lakshya2905/spike-planner.
   </div>
 </body>
 </html>

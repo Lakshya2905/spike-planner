@@ -76,7 +76,18 @@ td { border-bottom: 1px solid #f0f0f0; padding: 4px 6px; vertical-align: middle;
 td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .queue { overflow-x: auto; }
 .queue td:first-child, .queue td:nth-child(3) { white-space: nowrap; }
+.queue tr.why td { white-space: normal; }
 td.act { white-space: normal; min-width: 150px; }
+.kpis { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 12px; }
+.kpis h2 { margin: 0 0 8px; }
+.kpirow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.kpi { border-left: 4px solid var(--brand); padding: 2px 10px; }
+.kpi .v { font-size: 22px; font-weight: 700; }
+.kpi .k { font-size: 13px; font-weight: 600; }
+.kpi .s { font-size: 12px; color: var(--muted); }
+.kpi.good { border-left-color: var(--ok); } .kpi.good .v { color: var(--ok); }
+.kpi.bad { border-left-color: var(--bad); } .kpi.bad .v { color: var(--bad); }
+.formula code { font-size: 12px; background: var(--brand-soft); padding: 1px 6px; border-radius: 4px; }
 td.act button { padding: 2px 8px; margin: 1px 2px 1px 0; white-space: nowrap; }
 td.act form { display: inline-flex; gap: 4px; }
 td.act input { width: 70px; }

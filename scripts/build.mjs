@@ -38,7 +38,8 @@ export function build(html, js, hash) {
 }
 
 if (process.argv[1] === new URL(import.meta.url).pathname) {
-  const hash = execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim();
+  // Vercel's git builds have no .git folder but pass the commit in VERCEL_GIT_COMMIT_SHA.
+  const hash = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim();
   const js = bundle('app', (n) => readFileSync(new URL(`src/${n}.js`, ROOT), 'utf8'));
   const page = build(readFileSync(new URL('index.html', ROOT), 'utf8'), js, hash);
   mkdirSync(new URL('dist/', ROOT), { recursive: true });

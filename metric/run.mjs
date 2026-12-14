@@ -128,6 +128,28 @@ const RUN = {
     const edited = L.events.filter((x) => x.type === 'edited').length;
     check(after.tier === e.tier && after.status === e.status && edited === e.edited_events, `tier ${after.tier}, status ${after.status}, edited events ${edited}`);
   },
+  async '11'(e) {
+    const fva = await fn('engine', 'fva');
+    const cell = (cases, i) => ({ sku_id: 'x', channel: 'c', day: i + 1, cases });
+    const r = fva(e.baseline.map(cell), e.plan.map(cell), e.actual.map(cell));
+    const r4 = (x) => Math.round(x * 1e4) / 1e4;
+    for (const k of ['wmape_base', 'wmape_plan', 'bias_plan', 'fva_pts']) check(r4(r[k]) === e[k], `${k} ${r4(r[k])}, expected ${e[k]}`);
+  },
+  async '12'(e) {
+    const [fva, adjustedForecast] = [await fn('engine', 'fva'), await fn('engine', 'adjustedForecast')];
+    const { ACTUALS } = await mod('actuals');
+    const { L, rows, planState } = await freshRun();
+    const [approveEvent, append] = [await fn('governance', 'approveEvent'), await fn('ledger', 'append')];
+    const score = (rs) => fva(BASELINE, adjustedForecast(BASELINE, rs, 'approved'), ACTUALS);
+    const before = score(rows);
+    const row = rows.find((r) => r.row_key === key(e));
+    check(row && row.status === 'pending', `row ${key(e)} is not pending`);
+    check(!before.hurting.includes(e.cell), `cell ${e.cell} already hurting before approval; trap would pass vacuously`);
+    append(L, approveEvent(e.role, row));
+    const after = score(planState(L).rows);
+    check(after.fva_pts < before.fva_pts, `FVA did not drop: ${before.fva_pts} -> ${after.fva_pts}`);
+    check(after.hurting.includes(e.cell), `cell ${e.cell} not flagged as hurting`);
+  },
 };
 
 let passed = 0;

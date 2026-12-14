@@ -1,6 +1,7 @@
 // DOM wiring only (D31). Every click goes through a governance constructor; the page re-renders from planState.
-import { SKUS, SIGNALS, BASELINE, DAYS, weekdayOf } from './data.js';
-import { CONFIG, adjustedForecast, dailyTotals, planActions } from './engine.js';
+import { SKUS, SIGNALS, BASELINE, DAYS, weekdayOf, baselineFor } from './data.js';
+import { ACTUALS } from './actuals.js';
+import { CONFIG, adjustedForecast, dailyTotals, planActions, planKpis, upliftFormula } from './engine.js';
 import { approveEvent, editEvent, rejectEvent, flaggedEvent } from './governance.js';
 import { createLedger, append, planState } from './ledger.js';
 import { run, kill, setScenario } from './pipeline.js';
@@ -17,6 +18,7 @@ export function buildModel(L, ui) {
   const approvedTotals = dailyTotals(approved);
   const pick = (totals, day) => totals.find((t) => t.sku_id === sku.id && t.day === day);
   const dayList = Array.from({ length: DAYS }, (_, i) => ({ day: i + 1, weekday: weekdayOf(i + 1) }));
+  const actions = planActions(approved, SKUS);
   return {
     ui, state, events: L.events, days: DAYS, dayList, weekdayOf, maxUplift: CONFIG.max_uplift,
     skus: SKUS, skuById: Object.fromEntries(SKUS.map((s) => [s.id, s])),
@@ -27,7 +29,9 @@ export function buildModel(L, ui) {
       return { day, baseline: p.baseline, all_pending: p.cases, approved: pick(approvedTotals, day).cases, over: p.cases > sku.daily_capacity_cases };
     }),
     overDays: pendingTotals.filter((t) => t.cases > capOf.get(t.sku_id)).length,
-    actions: planActions(approved, SKUS),
+    actions,
+    kpi: planKpis(BASELINE, approved, ACTUALS, SKUS, actions),
+    formula: (r) => upliftFormula(r.inputs, baselineFor(r.sku_id, r.channel, r.day)?.cases),
     export: renderExport(L),
     build: globalThis.BUILD_HASH ?? 'dev',
   };

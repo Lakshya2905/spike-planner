@@ -15,18 +15,18 @@ const TIER_LABEL = { auto: 'Auto', planner: 'Planner', manager: 'Manager', infor
 const REASONS = { too_high: 'Too high', too_low: 'Too low', wrong_sku: 'Wrong SKU', other: 'Other' };
 
 export function renderPage(m) {
-  return `${header(m)}<main>${notice(m)}${start()}${summary(m)}${timeline(m)}<div class="cols"><section class="queue">${queue(m)}</section><aside>${chart(m)}${actions(m)}${exportPanel(m)}</aside></div>${audit(m)}</main>${footer(m)}`;
+  return `${header(m)}<main>${notice(m)}${start()}${kpis(m)}${summary(m)}${timeline(m)}<div class="cols"><section class="queue">${queue(m)}</section><aside>${chart(m)}${actions(m)}${exportPanel(m)}</aside></div>${audit(m)}</main>${footer(m)}`;
 }
 
 function start() {
-  return `<p class="start"><b>An agent proposes forecast changes; a person in the right tier decides.</b> Try it: open the <b>Tropical storm watch</b> card, switch to <b>Manager</b> and approve a row, see it in the export, then pull the <b>Kill switch</b>. Everything resets on reload.</p>`;
+  return `<p class="start"><b>Demand sensing for event spikes, with override governance.</b> Local events and weather become proposed forecast overrides; the right planner or manager signs off; every approved override is scored against actuals (forecast value add). Try it: open the <b>Tropical storm watch</b> card, switch to <b>Manager</b>, approve a row and watch Plan quality move, then pull the <b>Kill switch</b>. Everything resets on reload.</p>`;
 }
 
 function header(m) {
   const roleBtn = (r, label) => `<button data-action="role" data-value="${r}" class="${m.ui.role === r ? 'on' : ''}" aria-pressed="${m.ui.role === r}">${label}</button>`;
   const scen = (s, label) => `<button data-action="scenario" data-value="${s}" class="${m.state.scenario === s ? 'on' : ''}" aria-pressed="${m.state.scenario === s}">${label}</button>`;
   return `<header><div class="brand"><h1>Spike Planner <span class="tag">concept</span></h1>
-<p>Sample ${esc(m.days)} days, late summer. Synthetic data. Concept by Lakshya Jain; not affiliated with any company.</p></div>
+<p>Demand sensing and override governance. Sample ${esc(m.days)} days, late summer. Synthetic data. Concept by Lakshya Jain; not affiliated with any company.</p></div>
 <div class="controls"><span class="lbl">Acting as</span><div class="seg" role="group" aria-label="Role">${roleBtn('planner', 'Planner')}${roleBtn('manager', 'Manager')}</div>
 <span class="lbl">Storm scenario</span><div class="seg" role="group" aria-label="Storm scenario" title="Re-forecasts the storm rows; rows whose number changes reopen for review">${scen('landfall', 'Storm lands')}${scen('miss', 'Storm misses')}</div>
 <button data-action="kill" class="danger" ${m.state.killed ? 'disabled' : ''}>${m.state.killed ? 'Auto-apply stopped' : 'Kill switch'}</button>
@@ -35,6 +35,19 @@ function header(m) {
 
 function notice(m) {
   return m.ui.message ? `<div class="msg toast ${esc(m.ui.message.kind)}" aria-hidden="true">${esc(m.ui.message.text)}</div>` : '';
+}
+
+function kpis(m) {
+  const k = m.kpi;
+  const tiles = [
+    ['Forecast error (WMAPE)', `${k.wmape_plan}%`, `baseline-only ${k.wmape_base}%`, ''],
+    ['Bias', pct(k.bias_plan), 'negative means under-forecast', ''],
+    ['Forecast value add', `${k.fva_pts > 0 ? '+' : ''}${k.fva_pts} pts`, 'error removed vs baseline-only', k.fva_pts > 0 ? 'good' : 'bad'],
+    ['Overrides hurting accuracy', num(k.hurting), 'cells now further from actual', k.hurting > 0 ? 'bad' : ''],
+    ['Peak line utilization', `${k.peak_util}%`, 'busiest SKU-day, approved plan', ''],
+    ['Pre-build days', num(k.prebuild_days), 'days a line must build ahead', ''],
+  ];
+  return `<section class="kpis"><h2>Plan quality <small>approved plan scored against synthetic actuals (the storm landed)</small></h2><div class="kpirow">${tiles.map(([label, v, sub, cls]) => `<div class="kpi ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(label)}</div><div class="s">${esc(sub)}</div></div>`).join('')}</div></section>`;
 }
 
 function summary(m) {
@@ -113,17 +126,19 @@ function row(m, r) {
 <td class="num">${value}${r.capacity_flag ? ' <span class="flag">capacity</span>' : ''}</td><td><span class="tier ${esc(r.tier)}">${esc(TIER_LABEL[r.tier])}</span></td>
 <td>${esc(r.confidence)}</td><td>${esc(r.status.replace('_', ' '))}${r.decided_by ? ` by ${esc(r.decided_by)}` : ''}${r.flagged_by && r.status === 'pending' ? ` <span class="flag">flagged: ${esc(REASONS[r.flag_reason])}</span>` : ''}</td>
 <td class="act">${act}<button class="link" data-action="why" data-key="${key}" aria-expanded="${open}" aria-label="Why this number">Why</button></td></tr>
-${open ? `<tr class="why"><td colspan="${LAYOUT.queueCols}">${why(r)}</td></tr>` : ''}`;
+${open ? `<tr class="why"><td colspan="${LAYOUT.queueCols}">${why(m, r)}</td></tr>` : ''}`;
 }
 
 function reasonForm(action, key, label) {
   return `<form data-action="${action}" data-key="${key}"><select name="reason" required aria-label="Reason"><option value="">Reason...</option>${Object.entries(REASONS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button>${label}</button><button type="button" data-action="cancel">Cancel</button></form>`;
 }
 
-function why(r) {
+function why(m, r) {
+  const f = m.formula(r);
+  const formula = f ? `<p class="formula"><code>${esc(f.uplift)}</code>${f.cases ? `<br><code>${esc(f.cases)}</code>` : ''}${f.pct !== r.pct && typeof r.pct === 'number' ? `<br><small>Current value ${pct(r.pct)}: edited, or combined with an overlapping signal.</small>` : ''}</p>` : '';
   const inputs = Object.entries(r.inputs ?? {}).map(([k, v]) => `<li><span>${esc(k)}</span> ${esc(v ?? 'missing')}</li>`).join('');
   const prov = (r.provenance ?? []).map((p) => `<li>${esc(p.source)}${p.as_of ? `, ${esc(p.as_of)}` : ''}${p.synthetic ? ' (synthetic)' : ''}</li>`).join('');
-  return `<p>${esc(r.reason)}</p><div class="whygrid"><div><h4>Inputs</h4><ul>${inputs}</ul></div><div><h4>Confidence</h4><p>${esc(r.confidence)}</p><h4>Provenance</h4><ul>${prov}</ul></div></div>`;
+  return `${formula}<p>${esc(r.reason)}</p><div class="whygrid"><div><h4>Inputs</h4><ul>${inputs}</ul></div><div><h4>Confidence</h4><p>${esc(r.confidence)}</p><h4>Provenance</h4><ul>${prov}</ul></div></div>`;
 }
 
 function chart(m) {
