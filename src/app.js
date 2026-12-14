@@ -1,6 +1,6 @@
 // DOM wiring only (D31). Every click goes through a governance constructor; the page re-renders from planState.
 import { SKUS, SIGNALS, BASELINE, DAYS, weekdayOf } from './data.js';
-import { adjustedForecast, dailyTotals, planActions } from './engine.js';
+import { CONFIG, adjustedForecast, dailyTotals, planActions } from './engine.js';
 import { approveEvent, editEvent, rejectEvent, flaggedEvent } from './governance.js';
 import { createLedger, append, planState } from './ledger.js';
 import { run, kill, setScenario } from './pipeline.js';
@@ -18,7 +18,7 @@ export function buildModel(L, ui) {
   const pick = (totals, day) => totals.find((t) => t.sku_id === sku.id && t.day === day);
   const dayList = Array.from({ length: DAYS }, (_, i) => ({ day: i + 1, weekday: weekdayOf(i + 1) }));
   return {
-    ui, state, events: L.events, days: DAYS, dayList, weekdayOf,
+    ui, state, events: L.events, days: DAYS, dayList, weekdayOf, maxUplift: CONFIG.max_uplift,
     skus: SKUS, skuById: Object.fromEntries(SKUS.map((s) => [s.id, s])),
     signals: SIGNALS, signalById: Object.fromEntries(SIGNALS.map((s) => [s.id, s])),
     capacity: sku.daily_capacity_cases,

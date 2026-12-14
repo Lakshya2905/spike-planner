@@ -1,6 +1,8 @@
 // Tiers, roles and the only constructors that can create ledger events.
 // A forbidden event cannot be built: the constructor throws, so append never sees it.
 
+import { CONFIG } from './engine.js';
+
 const BRAND = new WeakSet(); // drafts built here; ledger.append accepts nothing else, once each
 export const isDraft = (e) => BRAND.has(e);
 export const consumeDraft = (e) => BRAND.delete(e);
@@ -90,6 +92,8 @@ export function flaggedEvent(role, row, reason_code) {
 export function editEvent(role, row, pct) {
   requirePerson(role);
   if (!Number.isFinite(pct)) throw new Error('edited pct must be a number');
+  // D40: the plan caps at +/- max_uplift, so a bigger edit would be clipped silently; refuse it instead.
+  if (Math.abs(pct) > CONFIG.max_uplift) throw new Error(`edited pct must be between -${CONFIG.max_uplift}% and +${CONFIG.max_uplift}%`);
   // D33: an edit never lowers the tier, so a planner cannot edit a manager row down and approve it.
   const next = assignTier({ ...row, pct });
   const cur = tierOf(row);
