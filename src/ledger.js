@@ -20,14 +20,21 @@ export function append(L, draft) {
   return event;
 }
 
+const same = (a, b) => a.pct === b.pct && a.tier === b.tier && a.confidence === b.confidence && a.abstain === b.abstain && a.conflict === b.conflict && String(a.values) === String(b.values);
+
 export function planState(L) {
   const rows = new Map();
+  const proposals = new Map(); // last engine proposal per row, so a re-run compares against it, not a person's edit
   let killed = false;
   for (const e of L.events) {
     const row = rows.get(e.row_key);
     switch (e.type) {
       case 'proposed': {
         const r = structuredClone(e.payload.row);
+        // A re-proposal with the same number keeps its decision; a changed number reopens the row (D8 rule).
+        const prev = proposals.get(e.row_key);
+        proposals.set(e.row_key, r);
+        if (row && prev && same(prev, r)) break;
         rows.set(e.row_key, { ...r, status: r.tier === 'informs' ? 'informs' : 'pending' });
         break;
       }
@@ -41,11 +48,11 @@ export function planState(L) {
         if (row && row.status === 'pending') Object.assign(row, { status: 'rejected', decided_by: e.role, reason_code: e.reason_code });
         break;
       case 'edited':
-        if (row) Object.assign(row, { pct: e.payload.pct, tier: e.payload.tier, status: 'pending', edited_by: e.role });
+        if (row) Object.assign(row, { pct: e.payload.pct, tier: e.payload.tier, status: e.payload.tier === 'informs' ? 'informs' : 'pending', edited_by: e.role });
         break;
       case 'killed':
         killed = true;
-        for (const k of e.payload.row_keys) if (rows.get(k)?.status === 'auto_applied') rows.get(k).status = 'reverted';
+        for (const r of rows.values()) if (r.status === 'auto_applied') r.status = 'reverted'; // row_keys kept for the audit view
         break;
     }
   }
