@@ -67,6 +67,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 | Exports | no | no |
 | docs/LIMITS.md | no | no |
 | Demo-live deploy | no | no |
+| Learning loop (slice 9) | src/history.js (seeded past events), engine.learn() (smoothing alpha 0.3, step cap 25%, abstain under 3 events), coefficient events manager-only (D42 to D45), 'What the model learned' panel | metric 15/15, floor 15, 82 tests; all 6 concert changes lift FVA on the unseen fortnight 3.38 to 3.48 pts |
 | Sent to Sabri | no | no |
 
 ## Open questions (ANSWERED 2026-12-13: 1A, 2 public, 3 GitHub Pages, 4 SVG)
@@ -79,8 +80,10 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 1. Kickoff done 2026-12-13.
 2. Slices 0 to 7 in CLAUDE_CODE_PROMPTS.md (slice 4 merged into 3). Slices 0 to 5 built (4 merged into 3). Slices 0 to 6 merged and live at https://lakshya2905.github.io/spike-planner/ (metric 10/10, floor 10). Stranger check 2026-12-13: fresh tab, footer hash cc80e0c = main HEAD, demo banner, zero console errors, manager approve shows in the export, reload resets. Slice 7 QA done: top 5 fixed (D38 card order, start line, audit counts auto-applies, D39 loads per day, weekday axis and storm scenario label). Slice 7.1 accessibility pass done (ui-ux-pro-max, web-design-guidelines, ecc:accessibility): focus kept after every redraw, permanent status region, 24px targets, white header focus ring, 12px minimum text, phone timeline and header. Next: send the note (no Loom). D34: planners flag manager rows, only managers reject them.
 3. Publish, verify as a stranger, send note; log SENT in Session_Log.md and here.
+4. Slice 9 (2026-12-14): learning loop built on branch slice-9-learn. Earned autonomy is a recommendation only (D45); changing tier ceilings from track record is a future slice with its own traps.
 
 ## Scars
+- 2026-12-14, slice 9: my hand-worked test expected 0 of 3 past calls to beat no call; the engine said 2, and the engine was right (+20 vs actual 12 errs by 8, under 12). Check the arithmetic of a fixture before blaming the code. The D10 lint also caught learning parameters typed into view copy; they now come from engine LEARNING.
 - 2026-12-13: The slice 7 plan promised the review and QA skills and they were not run until Lakshya asked. When a plan names a skill, invoke it in that step.
 - 2026-12-13: Clicking by screen position after the kill switch missed Reset: the button's longer label shifted the header. Click by element reference after any label change.
 - 2026-12-13: PRs 5, 6, 7 merged with the Graphify check still pending (Lakshya asked to merge; CI green on all three). Graphify findings, if any arrive, go into slice 7.

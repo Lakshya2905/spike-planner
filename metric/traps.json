@@ -22,5 +22,11 @@
   { "id": "11", "name": "wmape_bias_fva_hand_worked", "title": "WMAPE, bias and FVA on a 2-cell fixture match the hand-worked answer",
     "expect": { "baseline": [100, 200], "plan": [110, 190], "actual": [110, 180], "wmape_base": 10.3448, "wmape_plan": 3.4483, "bias_plan": 3.4483, "fva_pts": 6.8966 } },
   { "id": "12", "name": "overshoot_override_lowers_fva", "title": "Approving the planted concert overshoot lowers FVA and flags that cell as hurting",
-    "expect": { "signal_id": "concert_a", "sku_id": "citrus20", "channel": "venue", "day": 9, "role": "manager", "cell": "citrus20|venue|9" } }
+    "expect": { "signal_id": "concert_a", "sku_id": "citrus20", "channel": "venue", "day": 9, "role": "manager", "cell": "citrus20|venue|9" } },
+  { "id": "13", "name": "learning_moves_toward_realized_by_a_bounded_step", "title": "After the planted concert overshoot, learned concert sensitivity for citrus soda moves down toward history by a smoothed, capped step, never all the way",
+    "expect": { "segment": "citrus20|concert", "alpha": 0.3, "max_step": 0.25, "min_events": 3 } },
+  { "id": "14", "name": "thin_history_abstains", "title": "A segment with fewer than 3 past events abstains with needs more history instead of proposing a change",
+    "expect": { "segment": "water24|storm", "abstain": "needs more history" } },
+  { "id": "15", "name": "system_cannot_apply_its_own_learning", "title": "A learned coefficient changes the plan only after a manager approves it; the engine and a planner cannot approve one",
+    "expect": { "segment": "citrus20|concert", "row_key": "concert_a|citrus20|venue|9", "role": "manager", "refused": ["engine", "planner"] } }
 ]

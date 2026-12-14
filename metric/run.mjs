@@ -150,6 +150,48 @@ const RUN = {
     check(after.fva_pts < before.fva_pts, `FVA did not drop: ${before.fva_pts} -> ${after.fva_pts}`);
     check(after.hurting.includes(e.cell), `cell ${e.cell} not flagged as hurting`);
   },
+  async '13'(e) {
+    const learn = await fn('engine', 'learn');
+    const { HISTORY } = await mod('history');
+    const r = learn(HISTORY).find((x) => x.segment === e.segment);
+    check(r, `no learning result for ${e.segment}`);
+    check(!r.abstain && r.n_events >= e.min_events, `segment abstained or thin: ${JSON.stringify(r)}`);
+    check(r.mean_realized < r.old, `history does not show an overshoot: realized ${r.mean_realized} vs old ${r.old}`);
+    const step = Math.max(-e.max_step * r.old, Math.min(e.max_step * r.old, e.alpha * (r.mean_realized - r.old)));
+    const want = Math.round((r.old + step) * 1000) / 1000;
+    check(r.new === want, `new ${r.new}, expected ${want} (old ${r.old}, realized ${r.mean_realized})`);
+    check(r.new < r.old && r.new > r.mean_realized, `step ${r.old} -> ${r.new} is not a partial move toward ${r.mean_realized}`);
+  },
+  async '14'(e) {
+    const learn = await fn('engine', 'learn');
+    const { HISTORY } = await mod('history');
+    const r = learn(HISTORY).find((x) => x.segment === e.segment);
+    check(r, `no learning result for ${e.segment}`);
+    check(r.n_events < 3, `segment has ${r.n_events} events; trap needs a thin one`);
+    check(r.abstain === e.abstain, `expected abstain "${e.abstain}", got ${JSON.stringify(r.abstain)}`);
+    check(r.new === undefined, `abstained segment still proposes ${r.new}`);
+  },
+  async '15'(e) {
+    const coefficientApprovedEvent = await fn('governance', 'coefficientApprovedEvent');
+    const approveCoefficient = await fn('pipeline', 'approveCoefficient');
+    const { L, planState } = await freshRun();
+    const s0 = planState(L);
+    const p = (s0.learning ?? []).find((x) => x.segment === e.segment);
+    check(p, `no logged coefficient proposal for ${e.segment}`);
+    check(Object.keys(s0.coeffs ?? {}).length === 0, 'a coefficient is live before any approval');
+    for (const role of e.refused) {
+      let threw = false;
+      try { coefficientApprovedEvent(role, p); } catch { threw = true; }
+      check(threw, `${role} could construct a coefficient approval`);
+    }
+    const before = s0.rows.find((r) => r.row_key === e.row_key);
+    check(before, `row ${e.row_key} missing`);
+    approveCoefficient(L, e.role, e.segment);
+    const s1 = planState(L);
+    check(s1.coeffs?.[e.segment] === p.new, `coefficient not live after manager approval: ${JSON.stringify(s1.coeffs)}`);
+    const after = s1.rows.find((r) => r.row_key === e.row_key);
+    check(after && after.pct < before.pct && after.status === 'pending', `row did not re-propose lower and reopen: ${before.pct} -> ${after?.pct} (${after?.status})`);
+  },
 };
 
 let passed = 0;

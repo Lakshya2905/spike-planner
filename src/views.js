@@ -4,6 +4,7 @@ export const LAYOUT = Object.freeze({
   chart: Object.freeze({ width: 460, height: 240, padLeft: 48, padRight: 8, padTop: 12, padBottom: 38, tickCount: 4, labelGap: 6, lineGap: 14, bandCenter: 0.5 }),
   queueCols: 8,
   auditRows: 40,
+  fvaDecimals: 2, // one learned segment moves FVA by hundredths of a point
 });
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -15,7 +16,7 @@ const TIER_LABEL = { auto: 'Auto', planner: 'Planner', manager: 'Manager', infor
 const REASONS = { too_high: 'Too high', too_low: 'Too low', wrong_sku: 'Wrong SKU', other: 'Other' };
 
 export function renderPage(m) {
-  return `${header(m)}<main>${notice(m)}${start()}${kpis(m)}${summary(m)}${timeline(m)}<div class="cols"><section class="queue">${queue(m)}</section><aside>${chart(m)}${actions(m)}${exportPanel(m)}</aside></div>${audit(m)}</main>${footer(m)}`;
+  return `${header(m)}<main>${notice(m)}${start()}${kpis(m)}${summary(m)}${timeline(m)}<div class="cols"><section class="queue">${queue(m)}</section><aside>${chart(m)}${actions(m)}${exportPanel(m)}</aside></div>${learning(m)}${audit(m)}</main>${footer(m)}`;
 }
 
 function start() {
@@ -170,6 +171,27 @@ function actions(m) {
 ${rows ? `<table><thead><tr><th>Day</th><th>SKUs</th><th>Extra cases</th><th>Extra loads</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No extra loads yet. Approve rows to see them here.</p>'}</section>`;
 }
 
+function learning(m) {
+  const g = m.learning;
+  const manager = m.ui.role === 'manager';
+  const seg = (k) => { const [sku, type] = k.split('|'); return `${esc(m.skuById[sku].name)}, ${esc(type)}`; };
+  const sign = (d) => (d > 0 ? 'good' : d < 0 ? 'bad' : '');
+  const pts = (d) => `${d > 0 ? '+' : ''}${d} pts`;
+  const rows = g.proposals.map((p) => {
+    const btn = p.live ? '<span class="tier auto">Live</span>'
+      : `<button data-action="approve-coef" data-key="${esc(p.segment)}" ${manager && !m.state.killed ? '' : 'disabled'} title="${manager ? (m.state.killed ? 'Kill switch is on until Reset' : 'Apply this sensitivity; affected rows reopen') : 'A learned coefficient changes many rows at once, so it needs a manager'}">Approve</button>`;
+    return `<tr><td>${seg(p.segment)}</td><td class="num">${esc(p.old)}</td><td class="num"><b>${esc(p.new)}</b></td><td class="num">${esc(p.mean_realized)}</td><td class="num">${num(p.n_events)}</td>
+<td class="num">${num(p.beat.beat_baseline)} of ${num(p.beat.records)}</td><td class="num ${sign(p.fva_delta)}">${pts(p.fva_delta)}</td><td>${btn}</td></tr>`;
+  }).join('');
+  const thin = [...new Set(g.abstained.map((a) => a.type))].map((t) => `${esc(t)} (${num(g.abstained.find((a) => a.type === t).n_events)} past events)`).join(', ');
+  const types = [...new Set(g.eligible.map((e) => e.type))];
+  return `<section class="learning"><h2>What the model learned <small>from ${num(g.events)} past synthetic events, never from this fortnight; scored on this fortnight as if every proposal were approved</small></h2>
+<p class="formula">new sensitivity = old + ${esc(g.params.alpha)} &times; (realized &minus; old), each step capped at &plusmn;${esc(g.params.max_step_pct)}% of old; fewer than ${num(g.params.min_events)} past events abstains. Nothing changes until a manager approves; the kill switch reverts it.</p>
+${rows ? `<p>FVA on this fortnight if every proposal is approved: <b>${pts(g.fva_now)}</b> now, <b class="${sign(g.fva_all - g.fva_now)}">${pts(g.fva_all)}</b> with all ${num(g.proposals.length)} learned changes.</p><table><thead><tr><th>Segment</th><th>Now</th><th>Proposed</th><th>Realized</th><th>Events</th><th>Beat no call</th><th>FVA change</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No material changes to propose.</p>'}
+${thin ? `<p class="muted">Needs more history, no proposal: ${thin}.</p>` : ''}
+${types.length ? `<p class="muted">Track record (recommendation only, tiers unchanged): ${types.map(esc).join(', ')} segments beat no call in most past events and could earn an auto-apply ceiling of ${num(g.eligible[0].eligible_auto_ceiling)}% after review.</p>` : ''}</section>`;
+}
+
 function exportPanel(m) {
   return `<section class="export"><h2>Copy for Teams / Copilot <small>dry-run preview; only approved and auto-applied rows</small></h2>
 <pre class="preview">${esc(m.export.text)}</pre><button data-action="copy" class="primary">Copy to clipboard</button> <span class="muted">${num(m.export.approved_keys.length)} approved lines; copying logs an export event</span></section>`;
@@ -183,10 +205,11 @@ function audit(m) {
   const autoApplied = m.events.filter((e) => e.type === 'auto_applied').length;
   const shown = decisions.slice(-LAYOUT.auditRows).reverse();
   const what = (e) => e.type === 'checkpoint' ? esc(e.payload.stage) : e.type === 'edited' ? `${pct(e.payload.from_pct)} to ${pct(e.payload.pct)}, tier ${esc(e.payload.tier)}`
+    : e.type === 'coefficient_proposed' || e.type === 'coefficient_approved' ? `${esc(e.payload.segment)} ${esc(e.payload.old)} to ${esc(e.payload.new)}`
     : e.type === 'killed' ? `${num(e.payload.row_keys.length)} auto rows reverted` : e.type === 'scenario_changed' ? `storm ${esc(e.payload.scenario)}` : e.type === 'exported' ? `${num(e.payload.lines)} approved lines` : e.reason_code ? esc(REASONS[e.reason_code]) : '';
   return `<section class="audit"><h2>Audit log <small>append-only; latest ${num(shown.length)} of ${num(decisions.length)} events, plus ${num(proposed)} engine proposals and ${num(autoApplied)} auto-applies counted, not listed</small></h2>
 <table><thead><tr><th>Seq</th><th>Event</th><th>Role</th><th>Row</th><th>Detail</th></tr></thead><tbody>
-${shown.map((e) => `<tr><td class="num">${esc(e.seq)}</td><td>${esc(e.type.replace('_', ' '))}</td><td>${esc(e.role)}</td><td class="key">${esc(e.row_key ?? '')}</td><td>${what(e)}</td></tr>`).join('')}</tbody></table></section>`;
+${shown.map((e) => `<tr><td class="num">${esc(e.seq)}</td><td>${esc(e.type.replaceAll('_', ' '))}</td><td>${esc(e.role)}</td><td class="key">${esc(e.row_key ?? '')}</td><td>${what(e)}</td></tr>`).join('')}</tbody></table></section>`;
 }
 
 function footer(m) {

@@ -1,12 +1,44 @@
 // DOM wiring only (D31). Every click goes through a governance constructor; the page re-renders from planState.
 import { SKUS, SIGNALS, BASELINE, DAYS, weekdayOf, baselineFor } from './data.js';
 import { ACTUALS } from './actuals.js';
-import { CONFIG, adjustedForecast, dailyTotals, planActions, planKpis, upliftFormula } from './engine.js';
+import { CONFIG, adjustedForecast, dailyTotals, planActions, planKpis, upliftFormula, proposeAll, fva, learn, LEARNING } from './engine.js';
+import { HISTORY } from './history.js';
 import { approveEvent, editEvent, rejectEvent, flaggedEvent } from './governance.js';
 import { createLedger, append, planState } from './ledger.js';
-import { run, kill, setScenario } from './pipeline.js';
-import { renderPage } from './views.js';
+import { run, kill, setScenario, approveCoefficient } from './pipeline.js';
+import { renderPage, LAYOUT } from './views.js';
 import { renderExport, copyExport } from './exports.js';
+
+// Slice 9: what the model learned from past events, and what each change would do to FVA on this fortnight
+// (learning never saw this fortnight's actuals). Scored as if every proposal were approved.
+const fvaCache = new Map();
+function fvaIfAllApproved(scenario, coeffs) {
+  const k = `${scenario}|${JSON.stringify(coeffs)}`;
+  if (!fvaCache.has(k)) {
+    const rows = proposeAll(SIGNALS, SKUS, BASELINE, scenario, coeffs).map((r) => ({ ...r, status: 'pending' }));
+    fvaCache.set(k, fva(BASELINE, adjustedForecast(BASELINE, rows, 'all_pending'), ACTUALS).fva_pts);
+  }
+  return fvaCache.get(k);
+}
+
+function learningModel(state) {
+  const r2 = (x) => Number(x.toFixed(LAYOUT.fvaDecimals));
+  const all = learn(HISTORY);
+  const now = fvaIfAllApproved(state.scenario, state.coeffs);
+  return {
+    proposals: state.learning.map((p) => ({
+      ...p, live: state.coeffs[p.segment] === p.new,
+      fva_delta: r2(fvaIfAllApproved(state.scenario, { ...state.coeffs, [p.segment]: p.new }) - now),
+      beat: all.find((x) => x.segment === p.segment),
+    })),
+    fva_now: r2(now),
+    fva_all: r2(fvaIfAllApproved(state.scenario, { ...state.coeffs, ...Object.fromEntries(state.learning.map((p) => [p.segment, p.new])) })),
+    abstained: all.filter((x) => x.abstain),
+    eligible: all.filter((x) => x.eligible_auto_ceiling),
+    events: new Set(HISTORY.map((h) => h.event_id)).size,
+    params: LEARNING,
+  };
+}
 
 // Pure: ledger + UI state in, everything the views need out. All numbers are computed here from engine output.
 export function buildModel(L, ui) {
@@ -33,6 +65,7 @@ export function buildModel(L, ui) {
     kpi: planKpis(BASELINE, approved, ACTUALS, SKUS, actions),
     formula: (r) => upliftFormula(r.inputs, baselineFor(r.sku_id, r.channel, r.day)?.cases),
     export: renderExport(L),
+    learning: learningModel(state),
     build: globalThis.BUILD_HASH ?? 'dev',
   };
 }
@@ -82,6 +115,7 @@ if (typeof document !== 'undefined') {
         case 'flag': Object.assign(ui, { flagging: d.key, editing: null, rejecting: null }); break;
         case 'cancel': Object.assign(ui, { editing: null, rejecting: null, flagging: null }); break;
         case 'approve': append(L, approveEvent(ui.role, rowOf(d.key))); ok(`Approved by ${ui.role}.`); break;
+        case 'approve-coef': approveCoefficient(L, ui.role, d.key); ok(`Learned sensitivity for ${d.key} approved by ${ui.role}; affected rows re-proposed and reopened.`); break;
         case 'save-edit': append(L, editEvent(ui.role, rowOf(d.key), Number(d.pct))); ui.editing = null; ok('Edited: row is pending again at its new tier.'); break;
         case 'save-reject': append(L, rejectEvent(ui.role, rowOf(d.key), d.reason)); ui.rejecting = null; ok('Rejected, reason logged.'); break;
         case 'save-flag': append(L, flaggedEvent(ui.role, rowOf(d.key), d.reason)); ui.flagging = null; ok('Flagged for a manager, reason logged.'); break;
