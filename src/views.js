@@ -98,7 +98,7 @@ function row(m, r) {
   const outranked = r.tier === 'manager' && m.ui.role === 'planner';
   let act = '';
   if (canDecide && m.ui.editing === r.row_key) {
-    act = `<form data-action="save-edit" data-key="${key}"><input name="pct" type="number" step="any" value="${esc(r.pct)}" aria-label="New percent" required><button>Save</button><button type="button" data-action="cancel">Cancel</button></form>`;
+    act = `<form data-action="save-edit" data-key="${key}"><input name="pct" type="number" step="any" min="${-m.maxUplift}" max="${m.maxUplift}" value="${esc(r.pct)}" aria-label="New percent, -${m.maxUplift} to ${m.maxUplift}" required><button>Save</button><button type="button" data-action="cancel">Cancel</button></form>`;
   } else if (canDecide && m.ui.rejecting === r.row_key) {
     act = reasonForm('save-reject', key, 'Reject');
   } else if (canDecide && m.ui.flagging === r.row_key) {

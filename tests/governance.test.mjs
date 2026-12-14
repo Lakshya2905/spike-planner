@@ -100,3 +100,13 @@ test('D34: a flag marks the row but leaves it pending for the manager', () => {
   append(L, rejectEvent('manager', after, 'too_high'));
   assert.equal(planState(L).rows.find((x) => x.row_key === r.row_key).status, 'rejected');
 });
+
+// Regression: ISSUE-001: an edit beyond the +/- max_uplift cap was accepted, then clipped silently in the plan
+// while the export still printed the typed number (approved +1000% exported as +1000%, applied as +60%).
+// Found by /qa on 2026-12-13. Report: .gstack/qa-reports/run-20261214T013852Z/qa-report-localhost-2026-12-13.md
+test('ISSUE-001: an edit beyond the +/-60% cap is refused, never clipped silently', () => {
+  assert.throws(() => editEvent('manager', row(), 1000), /between -60% and \+60%/);
+  assert.throws(() => editEvent('manager', row(), -100), /between -60% and \+60%/);
+  assert.equal(editEvent('manager', row(), 60).payload.pct, 60);
+  assert.equal(editEvent('manager', row(), -60).payload.pct, -60);
+});
