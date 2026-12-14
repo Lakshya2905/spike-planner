@@ -181,7 +181,8 @@ const RUN = {
     check(Object.keys(s0.coeffs ?? {}).length === 0, 'a coefficient is live before any approval');
     for (const role of e.refused) {
       let threw = false;
-      try { coefficientApprovedEvent(role, p); } catch { threw = true; }
+      // Only the governance refusal counts; any other crash is a FAIL, not a pass (scar from trap 05).
+      try { coefficientApprovedEvent(role, p); } catch (err) { if (!/needs a manager|not a person role/.test(err.message)) throw err; threw = true; }
       check(threw, `${role} could construct a coefficient approval`);
     }
     const before = s0.rows.find((r) => r.row_key === e.row_key);

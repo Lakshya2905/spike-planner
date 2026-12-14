@@ -13,7 +13,7 @@ import { renderExport, copyExport } from './exports.js';
 // (learning never saw this fortnight's actuals). Scored as if every proposal were approved.
 const fvaCache = new Map();
 function fvaIfAllApproved(scenario, coeffs) {
-  const k = `${scenario}|${JSON.stringify(coeffs)}`;
+  const k = `${scenario}|${JSON.stringify(Object.entries(coeffs).sort())}`;
   if (!fvaCache.has(k)) {
     const rows = proposeAll(SIGNALS, SKUS, BASELINE, scenario, coeffs).map((r) => ({ ...r, status: 'pending' }));
     fvaCache.set(k, fva(BASELINE, adjustedForecast(BASELINE, rows, 'all_pending'), ACTUALS).fva_pts);
@@ -21,9 +21,11 @@ function fvaIfAllApproved(scenario, coeffs) {
   return fvaCache.get(k);
 }
 
+const LEARNED = learn(HISTORY); // HISTORY is static, so learn once
+
 function learningModel(state) {
   const r2 = (x) => Number(x.toFixed(LAYOUT.fvaDecimals));
-  const all = learn(HISTORY);
+  const all = LEARNED;
   const now = fvaIfAllApproved(state.scenario, state.coeffs);
   return {
     proposals: state.learning.map((p) => ({

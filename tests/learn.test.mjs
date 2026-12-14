@@ -52,7 +52,9 @@ test('a planner cannot approve a coefficient; the kill switch reverts approved o
   const L = createLedger();
   run(L);
   const key = 'concert_a|citrus20|venue|9';
-  const original = planState(L).rows.find((r) => r.row_key === key).pct;
+  const row = planState(L).rows.find((r) => r.row_key === key);
+  assert.ok(row, `fixture row ${key} missing`);
+  const original = row.pct;
   assert.throws(() => approveCoefficient(L, 'planner', 'citrus20|concert'), /needs a manager/);
   approveCoefficient(L, 'manager', 'citrus20|concert');
   assert.ok(planState(L).rows.find((r) => r.row_key === key).pct < original);
