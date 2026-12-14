@@ -26,3 +26,12 @@ test('logo-like asset names fail', () => {
 test('clean files pass', () => {
   assert.deepEqual(lintFiles([{ path: 'src/a.js', text: 'const x = 1; // ok - fine' }]), []);
 });
+
+test('D10 number lint: flags literals other than 0 and 1, ignores LAYOUT, comments and identifiers', async () => {
+  const { numberLint } = await import('../scripts/gate.mjs');
+  const ok = "export const LAYOUT = Object.freeze({\n  width: 640,\n});\n// 99 in a comment\nconst h2 = x + 1 - 0; const c = '#5b5fc7';";
+  assert.deepEqual(numberLint('v.js', ok), []);
+  assert.equal(numberLint('v.js', 'const days = 14;').length, 1);
+  assert.equal(numberLint('v.js', "const t = `Sample 14 days`;").length, 1);
+  assert.equal(numberLint('v.js', 'const half = 0.5;').length, 1);
+});

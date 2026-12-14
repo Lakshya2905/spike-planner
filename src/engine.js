@@ -177,3 +177,29 @@ export function adjustedForecast(baseline, rows, mode) {
     return { sku_id: b.sku_id, channel: b.channel, day: b.day, baseline: b.cases, pct: c.pct, capped: c.capped, cases: Math.round(b.cases * (1 + c.pct / 100)) };
   });
 }
+
+// Per sku and day: baseline and adjusted cases summed over channels.
+export function dailyTotals(adjusted) {
+  const m = new Map();
+  for (const c of adjusted) {
+    const k = `${c.sku_id}|${c.day}`;
+    const t = m.get(k) ?? { sku_id: c.sku_id, day: c.day, baseline: 0, cases: 0 };
+    t.baseline += c.baseline;
+    t.cases += c.cases;
+    m.set(k, t);
+  }
+  return [...m.values()];
+}
+
+// Spec: extra loads = ceil(extra cases / cases_per_load); pre-build where adjusted > daily capacity.
+export function planActions(adjusted, skus) {
+  const byId = new Map(skus.map((k) => [k.id, k]));
+  return dailyTotals(adjusted)
+    .map((t) => {
+      const sku = byId.get(t.sku_id);
+      const extra = t.cases - t.baseline;
+      return { ...t, extra, extra_loads: extra > 0 ? Math.ceil(extra / sku.cases_per_load) : 0, prebuild: t.cases > sku.daily_capacity_cases, over_by: Math.max(0, t.cases - sku.daily_capacity_cases) };
+    })
+    .filter((a) => a.extra_loads > 0 || a.prebuild)
+    .sort((a, b) => a.day - b.day || a.sku_id.localeCompare(b.sku_id));
+}

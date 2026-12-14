@@ -119,4 +119,8 @@ All approved by Lakshya at kickoff, 2026-12-13. Where a deviation conflicts with
 - D28, 2026-12-13 (internal): the cap is symmetric, +/- max_uplift on the combined raw value, flagged as capped. Reason: a deep negative dip must not be clipped silently either.
 - D29, 2026-12-13 (internal): adjustedForecast takes (baseline, planState rows, mode) rather than raw events; rows are already a pure reduce of the ledger. Unknown mode throws.
 - D33, 2026-12-13: an edit never lowers a row's tier (tier = max of current and new). Reason: Graphify review on PR #4 found a planner could edit a manager row below 20% and approve it. Also from that review: re-runs keep decisions on unchanged proposals, kill reverts every auto row, dedupe keys on type, conflicts are weather-only with known sizes.
+- D30, 2026-12-13 (event log): the storm toggle logs scenario_changed {scenario} with the person's role, then re-runs. Storm rows are set aside and come back with their decision only if re-proposed unchanged; others reopen. Reason: a scenario switch must not silently carry a decision made on a different number.
+- D31, 2026-12-13: src/views.js is pure (model in, HTML out); src/app.js holds buildModel (pure) and DOM wiring. The D10 number lint covers both. Reason: views testable in node; no hidden numbers in wiring.
+- D32, 2026-12-13: local dev serves index.html with python3 -m http.server (ES modules do not load from file://); the footer reads "dev" until the slice 6 build injects the git hash.
+- Audit view lists every non-proposal event and counts engine proposals instead of listing them (hundreds per run would bury the person's decisions).
 - Kickoff answers: UI = Microsoft Fluent / Teams look; repo = public; host = GitHub Pages; chart = hand-drawn SVG.

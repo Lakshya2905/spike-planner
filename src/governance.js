@@ -85,6 +85,13 @@ export function editEvent(role, row, pct) {
   return draft('edited', role, row.row_key, { from_pct: row.pct, pct, tier });
 }
 
+// D30: switching the storm scenario is a person's decision, logged before the re-run.
+export function scenarioChangedEvent(role, scenario) {
+  requirePerson(role);
+  if (!['landfall', 'miss'].includes(scenario)) throw new Error(`unknown storm scenario "${scenario}"`);
+  return draft('scenario_changed', role, null, { scenario });
+}
+
 // D9, D25: any person may pull the kill switch; one event reverts every auto-applied row.
 export function killedEvent(role, row_keys) {
   requirePerson(role);
