@@ -40,10 +40,29 @@ if (typeof document !== 'undefined') {
   const reset = () => { L = createLedger(); run(L); };
   const rowOf = (key) => planState(L).rows.find((r) => r.row_key === key);
   let preview = null; // the export text the person last saw; copy verifies exactly this
-  const render = () => { const m = buildModel(L, ui); preview = m.export; app.innerHTML = renderPage(m); };
+  const status = document.getElementById('status'); // permanent live region: a fresh one each redraw is often not read out
+  // The page is redrawn after every action, so put focus back where the person was (WCAG 2.4.3).
+  const FORM_FOR = { edit: 'save-edit', reject: 'save-reject', flag: 'save-flag' };
+  const focusAfter = (t) => {
+    if (!t) return;
+    const all = [...app.querySelectorAll('[data-action]')].filter((el) => !el.disabled);
+    const same = (el, a) => el.dataset.action === a && el.dataset.key === t.key && el.dataset.value === t.value;
+    const form = all.find((el) => same(el, FORM_FOR[t.action]));
+    const el = (form && form.querySelector('input, select')) || all.find((x) => same(x, t.action)) || (t.key && all.find((x) => x.dataset.key === t.key && x.tagName === 'BUTTON'));
+    if (el) el.focus();
+  };
+  const render = (trigger) => {
+    const m = buildModel(L, ui);
+    preview = m.export;
+    app.innerHTML = renderPage(m);
+    focusAfter(trigger);
+    status.textContent = '';
+    if (ui.message) setTimeout(() => { status.textContent = ui.message.text; });
+  };
   const ok = (text) => { ui.message = { kind: 'ok', text }; };
 
   function act(action, d) {
+    const trigger = { action, key: d.key, value: d.value };
     ui.message = null;
     try {
       switch (action) {
@@ -66,13 +85,13 @@ if (typeof document !== 'undefined') {
           copyExport(L, ui.role, preview, (t) => navigator.clipboard.writeText(t))
             .then(() => ok(`Copied ${preview.approved_keys.length} approved lines; export logged by ${ui.role}.`))
             .catch((err) => { ui.message = { kind: 'error', text: `Not copied: ${err.message}` }; })
-            .finally(render);
+            .finally(() => render(trigger));
           return;
       }
     } catch (err) {
       ui.message = { kind: 'error', text: `Blocked: ${err.message}` };
     }
-    render();
+    render(trigger);
   }
 
   app.addEventListener('click', (e) => {
