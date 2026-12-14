@@ -25,7 +25,9 @@ const same = (a, b) => a.pct === b.pct && a.tier === b.tier && a.confidence === 
 export function planState(L) {
   const rows = new Map();
   const proposals = new Map(); // last engine proposal per row, so a re-run compares against it, not a person's edit
+  const parked = new Map(); // D30: storm rows set aside by a scenario change until re-proposed
   let killed = false;
+  let scenario = 'landfall';
   for (const e of L.events) {
     const row = rows.get(e.row_key);
     switch (e.type) {
@@ -34,7 +36,9 @@ export function planState(L) {
         // A re-proposal with the same number keeps its decision; a changed number reopens the row (D8 rule).
         const prev = proposals.get(e.row_key);
         proposals.set(e.row_key, r);
-        if (row && prev && same(prev, r)) break;
+        const old = row ?? parked.get(e.row_key);
+        parked.delete(e.row_key);
+        if (old && prev && same(prev, r)) { rows.set(e.row_key, old); break; }
         rows.set(e.row_key, { ...r, status: r.tier === 'informs' ? 'informs' : 'pending' });
         break;
       }
@@ -47,8 +51,15 @@ export function planState(L) {
       case 'rejected':
         if (row && row.status === 'pending') Object.assign(row, { status: 'rejected', decided_by: e.role, reason_code: e.reason_code });
         break;
+      case 'flagged':
+        if (row && row.status === 'pending') Object.assign(row, { flagged_by: e.role, flag_reason: e.reason_code });
+        break;
       case 'edited':
         if (row) Object.assign(row, { pct: e.payload.pct, tier: e.payload.tier, status: e.payload.tier === 'informs' ? 'informs' : 'pending', edited_by: e.role });
+        break;
+      case 'scenario_changed':
+        scenario = e.payload.scenario;
+        for (const [k, r] of rows) if (r.signal_type === 'storm') { parked.set(k, r); rows.delete(k); }
         break;
       case 'killed':
         killed = true;
@@ -56,5 +67,5 @@ export function planState(L) {
         break;
     }
   }
-  return { rows: [...rows.values()], killed };
+  return { rows: [...rows.values()], killed, scenario };
 }

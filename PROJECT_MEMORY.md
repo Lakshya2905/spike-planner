@@ -43,6 +43,8 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 - 2026-12-13: Slice 2. Trap API contract approved (header of metric/run.mjs). D21 (trap 7 stated input), D22 (proposeAll), D23 (sha256 freeze). Red baseline 0/10: trap 1 on behavior, traps 2 to 10 on missing modules. Traps 5, 6 and 8 to 10 refuse to pass vacuously (they assert their precondition exists first).
 - 2026-12-13: Slice 3. D24 to D29. Metric 0/10 -> 9/10, floor 9; trap 8 waits for exports (D26). Full run: 288 rows (60 auto, 78 planner, 96 manager, 54 informs), 15 capacity-flagged, 1 merged duplicate. Sample table byte-identical to the one reviewed.
 - 2026-12-13: Slice 3.1. Graphify reviewed PR #4 after merge: 10 findings. Fixed 9 (D33 governance hole, re-run wiping decisions, kill scope, edit-to-informs, dedupe type, conflict scope, 3 weak tests); declined 1 (edit reopening a decided row is D8 as approved). Each fix undone once in a scratch copy: a test fails.
+- 2026-12-13: Slice 5. D30 to D32. UI built and clicked through: storm filter, planner blocked on manager approve, D33 edit held at manager, manager approve, reject needs a reason, storm miss, kill, reset. Fixed during click-through: status message moved to a fixed toast (it shifted the page and made clicks land on the wrong row), filtered card opens, queue overflow, audit hid the person's events. Graphify on PR #5: 10 more findings, 9 fixed, 1 declined (kill reverts all; #4 asked for that).
+- 2026-12-13: D34. Lakshya: a planner cannot reject a manager-tier row, only flag it for a manager (new flagged event).
 - 2026-12-13: Open questions answered: Fluent/Teams look, public repo, GitHub Pages, hand-drawn SVG chart.
 
 ## Current state
@@ -54,6 +56,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 | Data generator + engine | slice 1: seeded data, 3 planted cases, TRUTH, CONFIG, formula-only computeUplift | PR #2 CI green, merged to main as 4511279; planted cases still wrong until slice 3 |
 | Governance + ledger | slice 3: constructors throw below tier; append accepts only unused governance drafts; no update/delete export | 41 tests; 6 deliberate mutations all caught |
 | Pipeline + kill switch | slice 3: run with 4 checkpoints; kill one-way, one event | metric 9/10, floor 9 |
+| Review surface (UI) | slice 5: header, F1 to F5, footer; D10 lint live; click-through as Planner and Manager at 1366px, zero console errors | 57 tests; metric byte-identical to main |
 | UI + review surface | no | no |
 | Exports | no | no |
 | docs/LIMITS.md | no | no |
@@ -68,7 +71,7 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 
 ## Next steps
 1. Kickoff done 2026-12-13.
-2. Slices 0 to 7 in CLAUDE_CODE_PROMPTS.md (slice 4 merged into 3). Slices 0 to 3 done (slice 4 merged into 3). Next: slice 5 (UI review surface, Fluent look), plan first.
+2. Slices 0 to 7 in CLAUDE_CODE_PROMPTS.md (slice 4 merged into 3). Slices 0 to 5 built (4 merged into 3). Next: slice 6 (exports for trap 8, LIMITS.md, build with git hash, GitHub Pages deploy, incognito check), plan first. D34: planners flag manager rows, only managers reject them.
 3. Publish, verify as a stranger, Loom, send note; log SENT in Session_Log.md and here.
 
 ## Scars
@@ -76,4 +79,5 @@ Level = MIN(decision ceiling, earned ceiling). Earned ceiling for everything in 
 - 2026-12-13: Writing a JS string escape for an em-dash produced the literal character in the file, and the gate caught it. Check bytes with od -c when a test needs a banned character; keep it as an escape.
 - 2026-12-13: Trap 05 first wrapped approveEvent and append in one catch-all, so a wiring TypeError would have read as "planner blocked" (false PASS, proven with stubs, caught by Graphify on PR #3). Catch only the exception you mean; let everything else fail loudly.
 - 2026-12-13: Merged PR #4 while the non-required Graphify review was pending; it then found a real governance hole (planner edits a manager row down, then approves it). Wait for the review before merging, even when it is not a required check.
+- 2026-12-13: An in-flow status banner re-rendered above the content shifted every row, so the next click hit a different row. Feedback that appears after an action must not move the layout (use a fixed toast).
 - 2026-12-13: zsh has no PIPESTATUS; verify exit codes with a direct run, not through a pipe.

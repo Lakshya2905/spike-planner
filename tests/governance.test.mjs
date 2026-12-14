@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assignTier, approveEvent, autoAppliedEvent, editEvent, rejectEvent, killedEvent } from '../src/governance.js';
+import { assignTier, approveEvent, autoAppliedEvent, editEvent, rejectEvent, killedEvent, flaggedEvent } from '../src/governance.js';
 import { createLedger, append, planState } from '../src/ledger.js';
 import { run } from '../src/pipeline.js';
 import { adjustedForecast } from '../src/engine.js';
@@ -76,4 +76,27 @@ test('an unknown or inherited tier name is refused; a held tier blocks auto-appl
     assert.throws(() => editEvent('planner', row({ tier }), 2), /unknown tier/);
   }
   assert.throws(() => autoAppliedEvent(row({ pct: 2, tier: 'manager' })), /not auto tier/);
+});
+
+test('D34: a planner cannot reject a manager row but can flag it; a manager rejects, never flags', () => {
+  const mgr = row({ pct: 30, tier: 'manager' });
+  assert.throws(() => rejectEvent('planner', mgr, 'too_high'), /cannot reject a manager-tier row; flag it/);
+  assert.doesNotThrow(() => rejectEvent('manager', mgr, 'too_high'));
+  assert.doesNotThrow(() => rejectEvent('planner', row({ pct: 8, tier: 'planner' }), 'too_low'));
+  assert.equal(flaggedEvent('planner', mgr, 'too_high').payload.tier, 'manager');
+  assert.throws(() => flaggedEvent('manager', mgr, 'too_high'), /no flag needed/);
+  assert.throws(() => flaggedEvent('planner', row({ pct: 8, tier: 'planner' }), 'too_high'), /no flag needed/);
+  assert.throws(() => flaggedEvent('planner', mgr, 'because'), /reason code/);
+  assert.throws(() => flaggedEvent('engine', mgr, 'too_high'), /not a person role/);
+});
+
+test('D34: a flag marks the row but leaves it pending for the manager', () => {
+  const L = createLedger();
+  run(L);
+  const r = planState(L).rows.find((x) => x.tier === 'manager' && x.status === 'pending');
+  append(L, flaggedEvent('planner', r, 'too_high'));
+  const after = planState(L).rows.find((x) => x.row_key === r.row_key);
+  assert.deepEqual([after.status, after.flagged_by, after.flag_reason], ['pending', 'planner', 'too_high']);
+  append(L, rejectEvent('manager', after, 'too_high'));
+  assert.equal(planState(L).rows.find((x) => x.row_key === r.row_key).status, 'rejected');
 });

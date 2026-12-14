@@ -41,6 +41,20 @@ export function lintFiles(files) {
   return fails;
 }
 
+// D10: no numeric literals in view code except 0 and 1; layout values live in the one LAYOUT const.
+export const VIEW_FILES = ['src/views.js', 'src/app.js'];
+export function numberLint(path, text) {
+  const body = text
+    .replace(/^export const LAYOUT = Object\.freeze\(\{[\s\S]*?^\}\);/m, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+  const fails = [];
+  body.split('\n').forEach((line) => {
+    for (const [lit] of line.matchAll(/(?<![\w$#.])\d+(?:\.\d+)?/g)) if (lit !== '0' && lit !== '1') fails.push(`${path}: numeric literal ${lit}: "${line.trim()}"`);
+  });
+  return fails;
+}
+
 export const sha256 = (text) => createHash('sha256').update(text).digest('hex');
 
 // README must state the trap count exactly once as "N traps", matching traps.json.
@@ -69,10 +83,9 @@ function main() {
   lint.forEach((f) => console.log(`  LINT FAIL ${f}`));
   results.push(['lint', lint.length === 0]);
 
-  // shortcut: D10 numeric-literal rule needs src/views.js; implemented in slice 5. Fails closed if views.js appears first.
-  const hasViews = existsSync(join(ROOT, 'src/views.js'));
-  console.log(hasViews ? '  views lint: D10 check not implemented yet: FAIL' : '  views lint: skipped, src/views.js absent (slice 5)');
-  results.push(['views-lint', !hasViews]);
+  const views = VIEW_FILES.flatMap((p) => numberLint(p, readFileSync(join(ROOT, p), 'utf8')));
+  views.forEach((f) => console.log(`  VIEWS FAIL ${f}`));
+  results.push(['views-lint', views.length === 0]);
 
   results.push(['test', run('npm', ['test', '--silent'])]);
   results.push(['metric', run('npm', ['run', 'metric', '--silent'])]);

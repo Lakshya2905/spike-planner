@@ -44,3 +44,30 @@ test('kill by the engine is refused', () => {
   run(L);
   assert.throws(() => kill(L, 'engine'), /not a person role/);
 });
+
+test('D30: storm toggle logs the choice, swaps storm rows, keeps other decisions', async () => {
+  const { setScenario } = await import('../src/pipeline.js');
+  const { approveEvent } = await import('../src/governance.js');
+  const { append } = await import('../src/ledger.js');
+  const L = createLedger();
+  run(L);
+  const game = planState(L).rows.find((r) => r.signal_type === 'game' && r.tier === 'planner' && r.status === 'pending');
+  append(L, approveEvent('planner', game));
+  const landfallStorm = planState(L).rows.filter((r) => r.signal_type === 'storm').length;
+  setScenario(L, 'miss', 'manager');
+  const s = planState(L);
+  assert.equal(s.scenario, 'miss');
+  assert.equal(L.events.filter((e) => e.type === 'scenario_changed').at(-1).role, 'manager');
+  assert.ok(s.rows.filter((r) => r.signal_type === 'storm').every((r) => r.inputs.scenario === 'miss'));
+  assert.notEqual(s.rows.filter((r) => r.signal_type === 'storm').length, landfallStorm);
+  assert.equal(s.rows.find((r) => r.row_key === game.row_key).status, 'approved');
+  assert.throws(() => setScenario(L, 'landfall', 'engine'), /not a person role/);
+});
+
+test('a re-run does not log duplicate auto_applied events', () => {
+  const L = createLedger();
+  run(L);
+  const n = L.events.filter((e) => e.type === 'auto_applied').length;
+  run(L);
+  assert.equal(L.events.filter((e) => e.type === 'auto_applied').length, n);
+});

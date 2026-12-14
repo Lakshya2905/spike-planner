@@ -71,7 +71,19 @@ export function approveEvent(role, row) {
 export function rejectEvent(role, row, reason_code) {
   requirePerson(role);
   if (!REASON_CODES.includes(reason_code)) throw new Error(`reason code must be one of ${REASON_CODES.join(', ')}`);
+  // D34: rejecting is a decision too, so it needs the row's tier; a lower role flags instead.
+  const tier = tierOf(row);
+  if (tier !== 'informs' && ROLE_RANK[role] < TIER_RANK[tier]) throw new Error(`${role} cannot reject a ${tier}-tier row; flag it for a manager instead`);
   return draft('rejected', role, row.row_key, { pct: row.pct }, reason_code);
+}
+
+// D34: a planner who disagrees with a manager-tier row flags it with a reason; only a manager decides.
+export function flaggedEvent(role, row, reason_code) {
+  requirePerson(role);
+  if (!REASON_CODES.includes(reason_code)) throw new Error(`reason code must be one of ${REASON_CODES.join(', ')}`);
+  const tier = tierOf(row);
+  if (tier === 'informs' || ROLE_RANK[role] >= TIER_RANK[tier]) throw new Error(`${role} can decide this ${tier}-tier row; no flag needed`);
+  return draft('flagged', role, row.row_key, { tier }, reason_code);
 }
 
 // D8: an edit withdraws any applied value; the row goes back to pending at its new tier.
@@ -83,6 +95,13 @@ export function editEvent(role, row, pct) {
   const cur = tierOf(row);
   const tier = next === 'informs' || cur === 'informs' || TIER_RANK[next] >= TIER_RANK[cur] ? next : cur;
   return draft('edited', role, row.row_key, { from_pct: row.pct, pct, tier });
+}
+
+// D30: switching the storm scenario is a person's decision, logged before the re-run.
+export function scenarioChangedEvent(role, scenario) {
+  requirePerson(role);
+  if (!['landfall', 'miss'].includes(scenario)) throw new Error(`unknown storm scenario "${scenario}"`);
+  return draft('scenario_changed', role, null, { scenario });
 }
 
 // D9, D25: any person may pull the kill switch; one event reverts every auto-applied row.

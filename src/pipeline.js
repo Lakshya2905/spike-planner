@@ -1,11 +1,11 @@
 // D11: plain run with a checkpoint event per stage, plus the kill switch.
 import { SIGNALS, SKUS, BASELINE } from './data.js';
 import { proposeAll } from './engine.js';
-import { assignTier, checkpointEvent, proposedEvent, autoAppliedEvent, killedEvent } from './governance.js';
+import { assignTier, checkpointEvent, proposedEvent, autoAppliedEvent, killedEvent, scenarioChangedEvent } from './governance.js';
 import { append, planState } from './ledger.js';
 
-export function run(L, { signals = SIGNALS, skus = SKUS, baseline = BASELINE, scenario = 'landfall' } = {}) {
-  append(L, checkpointEvent('ingest', { signals: signals.length }));
+export function run(L, { signals = SIGNALS, skus = SKUS, baseline = BASELINE, scenario = planState(L).scenario } = {}) {
+  append(L, checkpointEvent('ingest', { signals: signals.length, scenario }));
 
   const rows = proposeAll(signals, skus, baseline, scenario).map((r) => ({ ...r, tier: assignTier(r) }));
   append(L, checkpointEvent('validate', {
@@ -17,11 +17,18 @@ export function run(L, { signals = SIGNALS, skus = SKUS, baseline = BASELINE, sc
   for (const r of rows) append(L, proposedEvent(r));
   append(L, checkpointEvent('propose', { rows: rows.length }));
 
-  // D9: once killed, nothing is auto-applied again in this session.
-  const killed = planState(L).killed;
-  const auto = killed ? [] : rows.filter((r) => r.tier === 'auto');
+  // D9: once killed, nothing is auto-applied again in this session. Only still-pending auto rows are applied.
+  const state = planState(L);
+  const auto = state.killed ? [] : state.rows.filter((r) => r.tier === 'auto' && r.status === 'pending');
   for (const r of auto) append(L, autoAppliedEvent(r));
-  append(L, checkpointEvent('govern', { auto_applied: auto.length, killed }));
+  append(L, checkpointEvent('govern', { auto_applied: auto.length, killed: state.killed }));
+}
+
+// D30: log the person's scenario choice, then re-run; storm rows whose number changed reopen.
+export function setScenario(L, scenario, role) {
+  if (planState(L).scenario === scenario) return;
+  append(L, scenarioChangedEvent(role, scenario));
+  run(L);
 }
 
 // D25: any person role may pull it; it reverts every auto-applied row in one logged event. One-way until reset.
