@@ -40,7 +40,7 @@
   <div class="grid">
     <section>
       <h2>The problem</h2>
-      <p>Game days, concerts, heat waves and hurricane watches move demand, and a statistical baseline misses them: here it <strong>under-forecasts by 4.4%</strong>.</p>
+      <p>Game days, concerts, heat waves and hurricane watches move demand, and a statistical baseline misses them: here it <strong>under-forecasts by 4.9%</strong>.</p>
       <p>Overrides fix that only if they are sized well, signed off by the right person, and <strong>scored against actuals</strong>.</p>
     </section>
 
@@ -51,13 +51,13 @@
     </section>
 
     <section class="full">
-      <h2>The approval rule</h2>
+      <h2>The approval rule <small>(checked top to bottom; the first match decides)</small></h2>
       <table>
         <tr><th style="width:44%">Proposed change</th><th style="width:20%">Tier</th><th>What happens</th></tr>
-        <tr><td>Under 5%, high confidence, no capacity flag</td><td><span class="chip auto">Auto</span></td><td>Applied automatically, logged, reversible with one click</td></tr>
-        <tr><td>5 to 20%, a truck capacity flag, or medium confidence</td><td><span class="chip planner">Planner</span></td><td>Waits for a planner to approve, edit or reject</td></tr>
-        <tr><td>Over 20%, or any storm row</td><td><span class="chip manager">Manager</span></td><td>Waits for a manager; a planner can only flag it</td></tr>
         <tr><td>Missing or conflicting input, or low confidence</td><td><span class="chip informs">Needs input</span></td><td>No number at all: shows "needs input" or both values</td></tr>
+        <tr><td>Any storm row, or over 20%</td><td><span class="chip manager">Manager</span></td><td>Waits for a manager; a planner can only flag it</td></tr>
+        <tr><td>5 to 20%, a truck capacity flag, or medium confidence</td><td><span class="chip planner">Planner</span></td><td>Waits for a planner to approve, edit or reject</td></tr>
+        <tr><td>Everything else: under 5%, high confidence</td><td><span class="chip auto">Auto</span></td><td>Applied automatically, logged, reversible with one click</td></tr>
       </table>
     </section>
 
@@ -76,7 +76,7 @@
       <ul>
         <li><strong>Rules live in the code, not the screen.</strong> A planner cannot approve a manager row. The system applies only small, high-confidence, reversible changes and cannot approve anything else.</li>
         <li><strong>Append-only audit log.</strong> Nothing is edited or deleted; the plan is rebuilt from the log.</li>
-        <li><strong>Measured, not assumed.</strong> Approving every proposal cuts WMAPE from 6.5% to 3.1% (+3.4 pts FVA); a planted bad override shows up as a cell that got worse. 12 of 12 trap tests pass.</li>
+        <li><strong>Measured, not assumed.</strong> Approving every proposal cuts WMAPE from 6.4% to 3.1% (+3.4 pts FVA); a planted bad override shows up as a cell that got worse. 12 of 12 trap tests pass.</li>
       </ul>
     </section>
 

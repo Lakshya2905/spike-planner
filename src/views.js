@@ -42,12 +42,12 @@ function kpis(m) {
   const tiles = [
     ['Forecast error (WMAPE)', `${k.wmape_plan}%`, `baseline-only ${k.wmape_base}%`, ''],
     ['Bias', pct(k.bias_plan), 'negative means under-forecast', ''],
-    ['Forecast value add', `${k.fva_pts > 0 ? '+' : ''}${k.fva_pts} pts`, 'error removed vs baseline-only', k.fva_pts > 0 ? 'good' : 'bad'],
+    ['Forecast value add', `${k.fva_pts > 0 ? '+' : ''}${k.fva_pts} pts`, 'error removed vs baseline-only', k.fva_pts > 0 ? 'good' : k.fva_pts < 0 ? 'bad' : ''],
     ['Overrides hurting accuracy', num(k.hurting), 'cells now further from actual', k.hurting > 0 ? 'bad' : ''],
     ['Peak line utilization', `${k.peak_util}%`, 'busiest SKU-day, approved plan', ''],
     ['Pre-build days', num(k.prebuild_days), 'days a line must build ahead', ''],
   ];
-  return `<section class="kpis"><h2>Plan quality <small>approved plan scored against synthetic actuals (the storm landed)</small></h2><div class="kpirow">${tiles.map(([label, v, sub, cls]) => `<div class="kpi ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(label)}</div><div class="s">${esc(sub)}</div></div>`).join('')}</div></section>`;
+  return `<section class="kpis"><h2>Plan quality <small>approved plan scored against synthetic actuals, in which the storm landed${m.state.scenario === 'miss' ? '; you are planning for a miss, so storm rows score worse' : ''}</small></h2><div class="kpirow">${tiles.map(([label, v, sub, cls]) => `<div class="kpi ${cls}"><div class="v">${esc(v)}</div><div class="k">${esc(label)}</div><div class="s">${esc(sub)}</div></div>`).join('')}</div></section>`;
 }
 
 function summary(m) {
