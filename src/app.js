@@ -1,7 +1,7 @@
 // DOM wiring only (D31). Every click goes through a governance constructor; the page re-renders from planState.
 import { SKUS, SIGNALS, BASELINE, DAYS, weekdayOf } from './data.js';
 import { adjustedForecast, dailyTotals, planActions } from './engine.js';
-import { approveEvent, editEvent, rejectEvent } from './governance.js';
+import { approveEvent, editEvent, rejectEvent, flaggedEvent } from './governance.js';
 import { createLedger, append, planState } from './ledger.js';
 import { run, kill, setScenario } from './pipeline.js';
 import { renderPage } from './views.js';
@@ -33,7 +33,7 @@ export function buildModel(L, ui) {
 
 if (typeof document !== 'undefined') {
   const app = document.getElementById('app');
-  const ui = { role: 'planner', sku: 'water24', filter: '', open: null, editing: null, rejecting: null, message: null, openCards: new Set() };
+  const ui = { role: 'planner', sku: 'water24', filter: '', open: null, editing: null, rejecting: null, flagging: null, message: null, openCards: new Set() };
   let L;
   const reset = () => { L = createLedger(); run(L); };
   const rowOf = (key) => planState(L).rows.find((r) => r.row_key === key);
@@ -47,16 +47,18 @@ if (typeof document !== 'undefined') {
         case 'role': ui.role = d.value; break;
         case 'scenario': setScenario(L, d.value, ui.role); ok(`Storm scenario set to "${d.value}" by ${ui.role}; storm rows re-proposed.`); break;
         case 'kill': kill(L, ui.role); ok(`Kill switch pulled by ${ui.role}: auto-applied rows reverted, auto-apply off until Reset.`); break;
-        case 'reset': reset(); Object.assign(ui, { filter: '', open: null, editing: null, rejecting: null }); ok('New session: fresh ledger, pipeline re-run.'); break;
+        case 'reset': reset(); Object.assign(ui, { filter: '', open: null, editing: null, rejecting: null, flagging: null }); ok('New session: fresh ledger, pipeline re-run.'); break;
         case 'filter': ui.filter = d.value; break;
         case 'sku': ui.sku = d.value; break;
         case 'why': ui.open = ui.open === d.key ? null : d.key; break;
-        case 'edit': Object.assign(ui, { editing: d.key, rejecting: null }); break;
-        case 'reject': Object.assign(ui, { rejecting: d.key, editing: null }); break;
-        case 'cancel': Object.assign(ui, { editing: null, rejecting: null }); break;
+        case 'edit': Object.assign(ui, { editing: d.key, rejecting: null, flagging: null }); break;
+        case 'reject': Object.assign(ui, { rejecting: d.key, editing: null, flagging: null }); break;
+        case 'flag': Object.assign(ui, { flagging: d.key, editing: null, rejecting: null }); break;
+        case 'cancel': Object.assign(ui, { editing: null, rejecting: null, flagging: null }); break;
         case 'approve': append(L, approveEvent(ui.role, rowOf(d.key))); ok(`Approved by ${ui.role}.`); break;
         case 'save-edit': append(L, editEvent(ui.role, rowOf(d.key), Number(d.pct))); ui.editing = null; ok('Edited: row is pending again at its new tier.'); break;
         case 'save-reject': append(L, rejectEvent(ui.role, rowOf(d.key), d.reason)); ui.rejecting = null; ok('Rejected, reason logged.'); break;
+        case 'save-flag': append(L, flaggedEvent(ui.role, rowOf(d.key), d.reason)); ui.flagging = null; ok('Flagged for a manager, reason logged.'); break;
       }
     } catch (err) {
       ui.message = { kind: 'error', text: `Blocked: ${err.message}` };

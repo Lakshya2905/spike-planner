@@ -71,7 +71,19 @@ export function approveEvent(role, row) {
 export function rejectEvent(role, row, reason_code) {
   requirePerson(role);
   if (!REASON_CODES.includes(reason_code)) throw new Error(`reason code must be one of ${REASON_CODES.join(', ')}`);
+  // D34: rejecting is a decision too, so it needs the row's tier; a lower role flags instead.
+  const tier = tierOf(row);
+  if (tier !== 'informs' && ROLE_RANK[role] < TIER_RANK[tier]) throw new Error(`${role} cannot reject a ${tier}-tier row; flag it for a manager instead`);
   return draft('rejected', role, row.row_key, { pct: row.pct }, reason_code);
+}
+
+// D34: a planner who disagrees with a manager-tier row flags it with a reason; only a manager decides.
+export function flaggedEvent(role, row, reason_code) {
+  requirePerson(role);
+  if (!REASON_CODES.includes(reason_code)) throw new Error(`reason code must be one of ${REASON_CODES.join(', ')}`);
+  const tier = tierOf(row);
+  if (tier === 'informs' || ROLE_RANK[role] >= TIER_RANK[tier]) throw new Error(`${role} can decide this ${tier}-tier row; no flag needed`);
+  return draft('flagged', role, row.row_key, { tier }, reason_code);
 }
 
 // D8: an edit withdraws any applied value; the row goes back to pending at its new tier.

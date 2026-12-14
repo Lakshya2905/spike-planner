@@ -51,3 +51,13 @@ test('after kill the header shows auto-apply stopped and plan actions are empty'
   assert.match(html, /data-action="kill" class="danger" disabled>Auto-apply stopped/);
   assert.match(html, /No extra loads yet/);
 });
+
+test('D34: a planner sees Flag for manager, not Reject, on manager rows; a manager sees Reject', () => {
+  const L = fresh();
+  const r = planState(L).rows.find((x) => x.tier === 'manager' && x.status === 'pending');
+  const trOf = (role) => renderPage(buildModel(L, ui({ role }))).split('<tr').find((t) => t.includes(`data-action="approve" data-key="${r.row_key}"`));
+  assert.match(trOf('planner'), /data-action="flag"/);
+  assert.doesNotMatch(trOf('planner'), /data-action="reject"/);
+  assert.match(trOf('manager'), /data-action="reject"/);
+  assert.doesNotMatch(trOf('manager'), /data-action="flag"/);
+});

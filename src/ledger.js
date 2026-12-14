@@ -51,6 +51,9 @@ export function planState(L) {
       case 'rejected':
         if (row && row.status === 'pending') Object.assign(row, { status: 'rejected', decided_by: e.role, reason_code: e.reason_code });
         break;
+      case 'flagged':
+        if (row && row.status === 'pending') Object.assign(row, { flagged_by: e.role, flag_reason: e.reason_code });
+        break;
       case 'edited':
         if (row) Object.assign(row, { pct: e.payload.pct, tier: e.payload.tier, status: e.payload.tier === 'informs' ? 'informs' : 'pending', edited_by: e.role });
         break;

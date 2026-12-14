@@ -123,4 +123,5 @@ All approved by Lakshya at kickoff, 2026-12-13. Where a deviation conflicts with
 - D31, 2026-12-13: src/views.js is pure (model in, HTML out); src/app.js holds buildModel (pure) and DOM wiring. The D10 number lint covers both. Reason: views testable in node; no hidden numbers in wiring.
 - D32, 2026-12-13: local dev serves index.html with python3 -m http.server (ES modules do not load from file://); the footer reads "dev" until the slice 6 build injects the git hash.
 - Audit view lists every non-proposal event and counts engine proposals instead of listing them (hundreds per run would bury the person's decisions).
+- D34, 2026-12-13 (event log): rejecting needs the row's tier, like approving. A lower role flags instead: new event type flagged {tier} with a reason code; the row stays pending, shows the flag, sorts first, and only a manager decides. Reason: Lakshya chose "flag for manager"; a reject overrides a manager-level number just as an approve does.
 - Kickoff answers: UI = Microsoft Fluent / Teams look; repo = public; host = GitHub Pages; chart = hand-drawn SVG.

@@ -38,6 +38,7 @@ function summary(m) {
   const tiles = [
     ['Pending, planner', count((r) => r.status === 'pending' && r.tier === 'planner')],
     ['Pending, manager', count((r) => r.status === 'pending' && r.tier === 'manager')],
+    ['Flagged for manager', count((r) => r.status === 'pending' && r.flagged_by)],
     ['Auto-applied', count((r) => r.status === 'auto_applied')],
     ['Approved', count((r) => r.status === 'approved')],
     ['Needs input or conflict', count((r) => r.status === 'informs')],
@@ -75,7 +76,7 @@ function queue(m) {
 
 function card(m, g, id, openByDefault) {
   const pending = g.rows.filter((r) => r.status === 'pending').length;
-  const rows = [...g.rows].sort((a, b) => Math.abs(b.pct ?? 0) - Math.abs(a.pct ?? 0));
+  const rows = [...g.rows].sort((a, b) => !!b.flagged_by - !!a.flagged_by || Math.abs(b.pct ?? 0) - Math.abs(a.pct ?? 0));
   return `<details class="card" data-card="${esc(id)}" ${m.ui.openCards.has(id) || openByDefault ? 'open' : ''}><summary><span class="sig">${esc(g.signal?.name ?? g.rows[0].signal_id)}</span>
 <span class="cause ${g.cause.replace(' ', '-')}">${esc(g.cause)}</span><span class="muted">${num(g.rows.length)} rows, ${num(pending)} pending</span></summary>
 <table><thead><tr><th>SKU</th><th>Channel</th><th>Day</th><th>Change</th><th>Tier</th><th>Confidence</th><th>Status</th><th></th></tr></thead><tbody>
@@ -91,16 +92,24 @@ function row(m, r) {
   if (canDecide && m.ui.editing === r.row_key) {
     act = `<form data-action="save-edit" data-key="${key}"><input name="pct" type="number" step="any" value="${esc(r.pct)}" aria-label="New percent" required><button>Save</button><button type="button" data-action="cancel">Cancel</button></form>`;
   } else if (canDecide && m.ui.rejecting === r.row_key) {
-    act = `<form data-action="save-reject" data-key="${key}"><select name="reason" required aria-label="Reason"><option value="">Reason...</option>${Object.entries(REASONS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button>Reject</button><button type="button" data-action="cancel">Cancel</button></form>`;
+    act = reasonForm('save-reject', key, 'Reject');
+  } else if (canDecide && m.ui.flagging === r.row_key) {
+    act = reasonForm('save-flag', key, 'Flag');
   } else if (canDecide) {
-    act = `<button data-action="approve" data-key="${key}" ${outranked ? 'disabled title="Manager approval required"' : ''}>Approve</button><button data-action="edit" data-key="${key}">Edit</button><button data-action="reject" data-key="${key}">Reject</button>`;
+    // D34: a planner cannot approve or reject a manager row; they can edit it (D33 holds the tier) or flag it.
+    act = `<button data-action="approve" data-key="${key}" ${outranked ? 'disabled title="Manager approval required"' : ''}>Approve</button><button data-action="edit" data-key="${key}">Edit</button>`
+      + (outranked ? `<button data-action="flag" data-key="${key}" ${r.flagged_by ? 'disabled' : ''}>Flag for manager</button>` : `<button data-action="reject" data-key="${key}">Reject</button>`);
   }
   const open = m.ui.open === r.row_key;
   return `<tr class="${esc(r.status)}"><td>${esc(m.skuById[r.sku_id].name)}</td><td>${esc(r.channel)}</td><td>${esc(m.weekdayOf(r.day))} ${esc(r.day)}</td>
 <td class="num">${value}${r.capacity_flag ? ' <span class="flag">capacity</span>' : ''}</td><td><span class="tier ${esc(r.tier)}">${esc(TIER_LABEL[r.tier])}</span></td>
-<td>${esc(r.confidence)}</td><td>${esc(r.status.replace('_', ' '))}${r.decided_by ? ` by ${esc(r.decided_by)}` : ''}</td>
+<td>${esc(r.confidence)}</td><td>${esc(r.status.replace('_', ' '))}${r.decided_by ? ` by ${esc(r.decided_by)}` : ''}${r.flagged_by && r.status === 'pending' ? ` <span class="flag">flagged: ${esc(REASONS[r.flag_reason])}</span>` : ''}</td>
 <td class="act">${act}<button class="link" data-action="why" data-key="${key}" aria-expanded="${open}" aria-label="Why this number">Why</button></td></tr>
 ${open ? `<tr class="why"><td colspan="${LAYOUT.queueCols}">${why(r)}</td></tr>` : ''}`;
+}
+
+function reasonForm(action, key, label) {
+  return `<form data-action="${action}" data-key="${key}"><select name="reason" required aria-label="Reason"><option value="">Reason...</option>${Object.entries(REASONS).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button>${label}</button><button type="button" data-action="cancel">Cancel</button></form>`;
 }
 
 function why(r) {
