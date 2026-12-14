@@ -19,9 +19,9 @@ test('a new ledger starts with one session_started event (reset is logged)', () 
 
 test('events and the events view are frozen; mutating the view changes nothing', () => {
   const L = createLedger();
-  assert.throws(() => L.events.push({ type: 'approved' }));
-  assert.throws(() => { L.events[0].type = 'approved'; });
-  assert.throws(() => { L.events = []; });
+  assert.throws(() => L.events.push({ type: 'approved' }), TypeError);
+  assert.throws(() => { L.events[0].type = 'approved'; }, TypeError);
+  assert.throws(() => { L.events = []; }, TypeError);
   assert.equal(L.events.length, 1);
 });
 
@@ -48,8 +48,8 @@ test('a captured approval cannot be replayed, or edited onto another row', () =>
   const n = L.events.length;
   assert.throws(() => append(L, d), /only unused events/);
   assert.equal(L.events.length, n);
-  assert.throws(() => { d.row_key = 'other'; });
-  assert.throws(() => { d.payload.tier = 'manager'; });
+  assert.throws(() => { d.row_key = 'other'; }, TypeError);
+  assert.throws(() => { d.payload.tier = 'manager'; }, TypeError);
 });
 
 test('plan state is a pure function of the events: same events, same state', () => {
@@ -68,10 +68,22 @@ test('re-running keeps decisions and edits on unchanged proposals; kill reversal
   const ed = s.find((r) => r.tier === 'planner' && r.status === 'pending' && r.row_key !== ap.row_key);
   append(L, approveEvent('planner', ap));
   append(L, editEvent('planner', ed, ed.pct + 1));
+  assert.ok(planState(L).rows.some((r) => r.status === 'auto_applied'));
   kill(L);
+  assert.ok(planState(L).rows.some((r) => r.status === 'reverted'));
   run(L);
   const after = new Map(planState(L).rows.map((r) => [r.row_key, r]));
   assert.equal(after.get(ap.row_key).status, 'approved');
   assert.equal(after.get(ed.row_key).pct, ed.pct + 1);
   assert.equal(planState(L).rows.filter((r) => r.status === 'auto_applied').length, 0);
+});
+
+test('a re-proposal that changes only tier or confidence reopens the row', async () => {
+  const { proposedEvent } = await import('../src/governance.js');
+  const L = createLedger();
+  const r = { row_key: 'k', pct: 8, tier: 'planner', confidence: 'medium', signal_type: 'game' };
+  append(L, proposedEvent(r));
+  append(L, approveEvent('planner', r));
+  append(L, proposedEvent({ ...r, confidence: 'low', tier: 'informs' }));
+  assert.equal(planState(L).rows[0].status, 'informs');
 });

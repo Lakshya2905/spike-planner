@@ -98,7 +98,8 @@ export function validateSignals(signals) {
   const list = [];
   const byVenueDay = new Map();
   for (const s of signals) {
-    const k = s.venue ? `${s.type}|${s.venue}|${s.day_start}` : null;
+    // Only events dedupe; weather signals stay separate so a disagreement surfaces as a conflict.
+    const k = s.venue && !WEATHER.has(s.type) ? `${s.type}|${s.venue}|${s.day_start}|${s.day_end}` : null;
     const first = k && byVenueDay.get(k);
     if (first) {
       first.signal_ids.push(s.id);
@@ -111,7 +112,7 @@ export function validateSignals(signals) {
   }
   const conflicts = [];
   list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
-    if (a.type !== b.type || !WEATHER.has(a.type) || a.size == null || b.size == null || a.size === b.size) return;
+    if (a.type !== b.type || !WEATHER.has(a.type) || a.size == null || b.size == null || a.size === b.size || a.venue !== b.venue) return;
     for (let d = Math.max(a.day_start, b.day_start); d <= Math.min(a.day_end, b.day_end); d++) {
       conflicts.push({ type: a.type, day: d, signals: [a, b], values: [a.size, b.size] });
     }

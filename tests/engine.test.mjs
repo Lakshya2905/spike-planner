@@ -88,3 +88,12 @@ test('dedupe needs the same type; conflicts need weather with two known sizes', 
   const missing = validateSignals([{ ...base, id: 'h1', type: 'heat', size: 2 }, { ...base, id: 'h2', type: 'heat', size: null }]);
   assert.equal(missing.conflicts.length, 0);
 });
+
+test('weather with two known, different sizes on the same days is a conflict, even with a venue', () => {
+  const base = { day_start: 5, day_end: 6, confidence: 'high', provenance: 'p', name: 'x' };
+  const noVenue = validateSignals([{ ...base, id: 'h1', type: 'heat', venue: null, size: 2 }, { ...base, id: 'h2', type: 'heat', venue: null, size: 3 }]);
+  assert.deepEqual(noVenue.conflicts.map((c) => c.day), [5, 6]);
+  const venue = validateSignals([{ ...base, id: 'h1', type: 'heat', venue: 'V', size: 2 }, { ...base, id: 'h2', type: 'heat', venue: 'V', size: 3, day_end: 7 }]);
+  assert.equal(venue.signals.length, 2);
+  assert.deepEqual(venue.conflicts.map((c) => c.day), [5, 6]);
+});

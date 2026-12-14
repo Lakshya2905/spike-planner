@@ -43,18 +43,26 @@ export function assignTier(row) {
   return 'auto';
 }
 
+// The stored tier must be a real tier name; an inherited property such as "constructor" is refused.
+function tierOf(row) {
+  const t = row.tier ?? assignTier(row);
+  if (t !== 'informs' && !Object.hasOwn(TIER_RANK, t)) throw new Error(`row ${row.row_key} has unknown tier "${t}"`);
+  return t;
+}
+
 export const sessionStartedEvent = () => draft('session_started', 'engine', null, {});
 export const checkpointEvent = (stage, payload) => draft('checkpoint', 'engine', null, { stage, ...payload });
 export const proposedEvent = (row) => draft('proposed', 'engine', row.row_key, { row });
 
 export function autoAppliedEvent(row) {
-  if (assignTier(row) !== 'auto') throw new Error(`row ${row.row_key} is tier ${assignTier(row)}; only auto rows may be auto-applied`);
+  // Both the stored tier (which an edit may hold higher, D33) and the recomputed tier must be auto.
+  if (tierOf(row) !== 'auto' || assignTier(row) !== 'auto') throw new Error(`row ${row.row_key} is not auto tier; only auto rows may be auto-applied`);
   return draft('auto_applied', 'engine', row.row_key, { pct: row.pct });
 }
 
 export function approveEvent(role, row) {
   requirePerson(role);
-  const tier = row.tier ?? assignTier(row);
+  const tier = tierOf(row);
   if (tier === 'informs') throw new Error(`row ${row.row_key} is informs-only and cannot be approved`);
   if (ROLE_RANK[role] < TIER_RANK[tier]) throw new Error(`${role} cannot approve a ${tier}-tier row`);
   return draft('approved', role, row.row_key, { pct: row.pct, tier });
@@ -72,8 +80,8 @@ export function editEvent(role, row, pct) {
   if (!Number.isFinite(pct)) throw new Error('edited pct must be a number');
   // D33: an edit never lowers the tier, so a planner cannot edit a manager row down and approve it.
   const next = assignTier({ ...row, pct });
-  const cur = row.tier ?? assignTier(row);
-  const tier = next === 'informs' || !(cur in TIER_RANK) || TIER_RANK[next] >= TIER_RANK[cur] ? next : cur;
+  const cur = tierOf(row);
+  const tier = next === 'informs' || cur === 'informs' || TIER_RANK[next] >= TIER_RANK[cur] ? next : cur;
   return draft('edited', role, row.row_key, { from_pct: row.pct, pct, tier });
 }
 

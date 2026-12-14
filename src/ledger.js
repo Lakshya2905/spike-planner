@@ -20,7 +20,7 @@ export function append(L, draft) {
   return event;
 }
 
-const same = (a, b) => a.pct === b.pct && a.abstain === b.abstain && a.conflict === b.conflict && String(a.values) === String(b.values);
+const same = (a, b) => a.pct === b.pct && a.tier === b.tier && a.confidence === b.confidence && a.abstain === b.abstain && a.conflict === b.conflict && String(a.values) === String(b.values);
 
 export function planState(L) {
   const rows = new Map();

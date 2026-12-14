@@ -69,3 +69,11 @@ test('an edit that lands in informs tier shows as informs, not pending', () => {
   append(L, editEvent('planner', r, 3));
   assert.equal(planState(L).rows.find((x) => x.row_key === r.row_key).status, 'informs');
 });
+
+test('an unknown or inherited tier name is refused; a held tier blocks auto-apply', () => {
+  for (const tier of ['constructor', 'toString', 'nope']) {
+    assert.throws(() => approveEvent('planner', row({ tier })), /unknown tier/);
+    assert.throws(() => editEvent('planner', row({ tier }), 2), /unknown tier/);
+  }
+  assert.throws(() => autoAppliedEvent(row({ pct: 2, tier: 'manager' })), /not auto tier/);
+});
