@@ -3,7 +3,7 @@
 export const SEED = 20260813;
 
 // mulberry32: small deterministic PRNG so every reload gives identical data.
-function rng(seed) {
+export function rng(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -83,3 +83,10 @@ export const TRUTH = Object.freeze({
 
 export const baselineFor = (sku_id, channel, day) =>
   BASELINE.find((b) => b.sku_id === sku_id && b.channel === channel && b.day === day);
+
+// Slice 8 (D41): what really happened, for the back-test. Share of each signal's modeled effect that
+// showed up in synthetic actuals. concert_a is the planted overshoot: the model says +12% for citrus soda at the venue,
+// only a quarter of it happens. True inputs fix the planted cases: heat severity 2 (feed A was right),
+// the duplicate concert counts once, the minor league game drew 5,000. The storm landed.
+export const REALIZED = Object.freeze({ football_d3: 0.9, hockey_d6: 1.1, concert_a: 0.25, heat_a: 1.0, storm_d11: 0.85, minor_bb_d12: 1.0 });
+export const TRUE_INPUTS = Object.freeze({ drop: Object.freeze(['heat_b', 'concert_b']), size: Object.freeze({ minor_bb_d12: 5000 }), scenario: 'landfall', noise: 0.04 });

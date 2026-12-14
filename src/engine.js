@@ -210,3 +210,51 @@ export function planActions(adjusted, skus) {
     .map(({ load_share, ...d }) => ({ ...d, skus: d.skus.sort((a, b) => a.sku_id.localeCompare(b.sku_id)), extra_loads: Math.ceil(load_share - 1e-9) }))
     .sort((a, b) => a.day - b.day);
 }
+
+// Slice 8 (D41): forecast value add. All in percent units of total actual demand.
+// WMAPE = sum|forecast - actual| / sum(actual); bias = sum(forecast - actual) / sum(actual);
+// FVA = WMAPE(baseline) - WMAPE(plan): positive means the overrides made the forecast better.
+// hurting: cells where the plan is further from actual than the baseline was.
+export function fva(baseCells, planCells, actualCells) {
+  const k = (c) => `${c.sku_id}|${c.channel}|${c.day}`;
+  const base = new Map(baseCells.map((c) => [k(c), c.cases]));
+  const plan = new Map(planCells.map((c) => [k(c), c.cases]));
+  let total = 0, errBase = 0, errPlan = 0, signedBase = 0, signedPlan = 0;
+  const hurting = [];
+  for (const a of actualCells) {
+    const key = k(a), b = base.get(key), p = plan.get(key);
+    if (b === undefined || p === undefined) throw new Error(`fva: no forecast for cell ${key}`);
+    total += a.cases;
+    errBase += Math.abs(b - a.cases); errPlan += Math.abs(p - a.cases);
+    signedBase += b - a.cases; signedPlan += p - a.cases;
+    if (Math.abs(p - a.cases) > Math.abs(b - a.cases)) hurting.push(key);
+  }
+  const pctOf = (x) => (x / total) * 100;
+  return { wmape_base: pctOf(errBase), wmape_plan: pctOf(errPlan), bias_base: pctOf(signedBase), bias_plan: pctOf(signedPlan), fva_pts: pctOf(errBase - errPlan), hurting };
+}
+
+// Slice 8: the model's own arithmetic for one row, as text for the "Why" drawer.
+export function upliftFormula(inputs, baseCases) {
+  const { sensitivity, size_factor, proximity, timing } = inputs ?? {};
+  if (![sensitivity, size_factor, proximity, timing].every(Number.isFinite)) return null;
+  const pct = Math.round(sensitivity * size_factor * proximity * timing * 1000) / 10;
+  const f = (x) => x.toFixed(2);
+  return {
+    pct,
+    uplift: `uplift = sensitivity ${f(sensitivity)} × size ${f(size_factor)} × channel ${f(proximity)} × timing ${f(timing)} = ${pct > 0 ? '+' : ''}${pct}%`,
+    cases: Number.isFinite(baseCases) ? `cases = baseline ${baseCases.toLocaleString('en-US')} × (1 ${pct < 0 ? '-' : '+'} ${Math.abs(pct)}%) = ${Math.round(baseCases * (1 + pct / 100)).toLocaleString('en-US')}` : null,
+  };
+}
+
+// Slice 8: plan KPIs on the approved plan, one decimal, percent units.
+export function planKpis(baseline, approvedCells, actuals, skus, actions) {
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const f = fva(baseline, approvedCells, actuals);
+  const cap = new Map(skus.map((s) => [s.id, s.daily_capacity_cases]));
+  const peak = Math.max(...dailyTotals(approvedCells).map((t) => t.cases / cap.get(t.sku_id)));
+  return {
+    wmape_plan: r1(f.wmape_plan), wmape_base: r1(f.wmape_base), bias_plan: r1(f.bias_plan), fva_pts: r1(f.fva_pts),
+    hurting: f.hurting.length, peak_util: Math.round(peak * 100),
+    prebuild_days: new Set(actions.filter((d) => d.skus.some((s) => s.prebuild)).map((d) => d.day)).size,
+  };
+}
