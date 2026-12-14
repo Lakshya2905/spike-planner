@@ -10,11 +10,16 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const num = (n) => Number(n).toLocaleString('en-US');
 const pct = (p) => `${p > 0 ? '+' : ''}${p}%`;
 const CONF_ORDER = ['low', 'medium', 'high']; // worst first
+const NEED_ORDER = ['manager', 'pending', 'none']; // D38 card order
 const TIER_LABEL = { auto: 'Auto', planner: 'Planner', manager: 'Manager', informs: 'Informs only' };
 const REASONS = { too_high: 'Too high', too_low: 'Too low', wrong_sku: 'Wrong SKU', other: 'Other' };
 
 export function renderPage(m) {
-  return `${header(m)}<main>${notice(m)}${summary(m)}${timeline(m)}<div class="cols"><section class="queue">${queue(m)}</section><aside>${chart(m)}${actions(m)}${exportPanel(m)}</aside></div>${audit(m)}</main>${footer(m)}`;
+  return `${header(m)}<main>${notice(m)}${start()}${summary(m)}${timeline(m)}<div class="cols"><section class="queue">${queue(m)}</section><aside>${chart(m)}${actions(m)}${exportPanel(m)}</aside></div>${audit(m)}</main>${footer(m)}`;
+}
+
+function start() {
+  return `<p class="start"><b>An agent proposes forecast changes; a person in the right tier decides.</b> Try it: open the <b>Tropical storm watch</b> card, switch to <b>Manager</b> and approve a row, see it in the export, then pull the <b>Kill switch</b>. Everything resets on reload.</p>`;
 }
 
 function header(m) {
@@ -23,7 +28,7 @@ function header(m) {
   return `<header><div class="brand"><h1>Spike Planner <span class="tag">concept</span></h1>
 <p>Sample ${esc(m.days)} days, late summer. Synthetic data. Concept by Lakshya Jain; not affiliated with any company.</p></div>
 <div class="controls"><span class="lbl">Acting as</span><div class="seg" role="group" aria-label="Role">${roleBtn('planner', 'Planner')}${roleBtn('manager', 'Manager')}</div>
-<div class="seg" role="group" aria-label="Storm scenario">${scen('landfall', 'Storm lands')}${scen('miss', 'Storm misses')}</div>
+<span class="lbl">Storm scenario</span><div class="seg" role="group" aria-label="Storm scenario" title="Re-forecasts the storm rows; rows whose number changes reopen for review">${scen('landfall', 'Storm lands')}${scen('miss', 'Storm misses')}</div>
 <button data-action="kill" class="danger" ${m.state.killed ? 'disabled' : ''}>${m.state.killed ? 'Auto-apply stopped' : 'Kill switch'}</button>
 <button data-action="reset">Reset</button></div></header>`;
 }
@@ -70,8 +75,11 @@ function queue(m) {
   }
   const cardId = (g) => `${g.rows[0].signal_id}|${g.cause}`;
   const worst = (g) => Math.min(...g.rows.map((r) => CONF_ORDER.indexOf(r.confidence)));
-  const cards = [...groups.values()].sort((a, b) => worst(a) - worst(b) || (a.cause === 'proposal') - (b.cause === 'proposal'));
-  return `<h2>Review queue <small>worst confidence first, one card per signal and cause</small></h2>${cards.map((g, i) => card(m, g, cardId(g), i === 0 && !cards.some((c) => m.ui.openCards.has(cardId(c))))).join('') || '<p>No rows.</p>'}`;
+  const pending = (g, tier) => g.rows.filter((r) => r.status === 'pending' && (!tier || r.tier === tier)).length;
+  // D38: cards that need a decision come first (manager rows, then any pending), worst confidence within each.
+  const need = (g) => NEED_ORDER.indexOf(pending(g, 'manager') ? 'manager' : pending(g) ? 'pending' : 'none');
+  const cards = [...groups.values()].sort((a, b) => need(a) - need(b) || pending(b, 'manager') - pending(a, 'manager') || pending(b) - pending(a) || worst(a) - worst(b));
+  return `<h2>Review queue <small>cards needing a decision first, one card per signal and cause</small></h2>${cards.map((g, i) => card(m, g, cardId(g), i === 0 && !cards.some((c) => m.ui.openCards.has(cardId(c))))).join('') || '<p>No rows.</p>'}`;
 }
 
 function card(m, g, id, openByDefault) {
@@ -136,14 +144,15 @@ ${ticks.map((t) => `<line class="grid" x1="${C.padLeft}" x2="${C.width - C.padRi
 ${series.map((d, i) => (d.over ? `<rect class="over" x="${C.padLeft + band * i}" width="${band}" y="${C.padTop}" height="${h}"/>` : '')).join('')}
 <line class="cap" x1="${C.padLeft}" x2="${C.width - C.padRight}" y1="${y(m.capacity)}" y2="${y(m.capacity)}"/>
 ${line('baseline', 'base')}${line('all_pending', 'pend')}${line('approved', 'appr')}
-${series.map((d, i) => `<text class="ax x" x="${x(i)}" y="${C.height - C.labelGap}">${esc(d.day)}</text>`).join('')}
+${series.map((d, i) => `<text class="ax x" x="${x(i)}" y="${C.height - C.labelGap}">${esc(m.weekdayOf(d.day))} ${esc(d.day)}</text>`).join('')}
 </svg><p class="legend"><span class="base">Baseline</span><span class="appr">Approved</span><span class="pend">All pending</span><span class="cap">Capacity ${num(m.capacity)}</span><span class="over">Over capacity</span></p></section>`;
 }
 
 function actions(m) {
-  const rows = m.actions.map((a) => `<tr><td>${esc(m.weekdayOf(a.day))} ${esc(a.day)}</td><td>${esc(m.skuById[a.sku_id].name)}</td><td class="num">+${num(a.extra)}</td><td class="num">${num(a.extra_loads)}</td><td>${a.prebuild ? `<span class="flag">pre-build ${num(a.over_by)}</span>` : ''}</td></tr>`).join('');
-  return `<section class="actions"><h2>Plan actions <small>from approved and auto-applied rows only</small></h2>
-${rows ? `<table><thead><tr><th>Day</th><th>SKU</th><th>Extra cases</th><th>Extra loads</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No extra loads yet. Approve rows to see them here.</p>'}</section>`;
+  const sku = (s) => `${esc(m.skuById[s.sku_id].name)} +${num(s.extra)}${s.prebuild ? ` <span class="flag">pre-build ${num(s.over_by)}</span>` : ''}`;
+  const rows = m.actions.map((a) => `<tr><td>${esc(m.weekdayOf(a.day))} ${esc(a.day)}</td><td class="skus">${a.skus.map(sku).join(', ')}</td><td class="num">+${num(a.extra_cases)}</td><td class="num">${num(a.extra_loads)}</td></tr>`).join('');
+  return `<section class="actions"><h2>Plan actions <small>from approved and auto-applied rows; SKUs share trucks</small></h2>
+${rows ? `<table><thead><tr><th>Day</th><th>SKUs</th><th>Extra cases</th><th>Extra loads</th></tr></thead><tbody>${rows}</tbody></table>` : '<p>No extra loads yet. Approve rows to see them here.</p>'}</section>`;
 }
 
 function exportPanel(m) {
@@ -152,13 +161,15 @@ function exportPanel(m) {
 }
 
 function audit(m) {
-  // Engine proposals are hundreds per run; the log shows every other event and counts the proposals.
-  const decisions = m.events.filter((e) => e.type !== 'proposed');
-  const proposed = m.events.length - decisions.length;
+  // Engine events (proposals, auto-applies) are hundreds per run; the log lists every other event and counts those.
+  const ENGINE = new Set(['proposed', 'auto_applied']);
+  const decisions = m.events.filter((e) => !ENGINE.has(e.type));
+  const proposed = m.events.filter((e) => e.type === 'proposed').length;
+  const autoApplied = m.events.filter((e) => e.type === 'auto_applied').length;
   const shown = decisions.slice(-LAYOUT.auditRows).reverse();
   const what = (e) => e.type === 'checkpoint' ? esc(e.payload.stage) : e.type === 'edited' ? `${pct(e.payload.from_pct)} to ${pct(e.payload.pct)}, tier ${esc(e.payload.tier)}`
     : e.type === 'killed' ? `${num(e.payload.row_keys.length)} auto rows reverted` : e.type === 'scenario_changed' ? `storm ${esc(e.payload.scenario)}` : e.type === 'exported' ? `${num(e.payload.lines)} approved lines` : e.reason_code ? esc(REASONS[e.reason_code]) : '';
-  return `<section class="audit"><h2>Audit log <small>append-only; latest ${num(shown.length)} of ${num(decisions.length)} events, plus ${num(proposed)} engine proposals not listed</small></h2>
+  return `<section class="audit"><h2>Audit log <small>append-only; latest ${num(shown.length)} of ${num(decisions.length)} events, plus ${num(proposed)} engine proposals and ${num(autoApplied)} auto-applies counted, not listed</small></h2>
 <table><thead><tr><th>Seq</th><th>Event</th><th>Role</th><th>Row</th><th>Detail</th></tr></thead><tbody>
 ${shown.map((e) => `<tr><td class="num">${esc(e.seq)}</td><td>${esc(e.type.replace('_', ' '))}</td><td>${esc(e.role)}</td><td class="key">${esc(e.row_key ?? '')}</td><td>${what(e)}</td></tr>`).join('')}</tbody></table></section>`;
 }
