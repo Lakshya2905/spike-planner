@@ -25,7 +25,7 @@ Node 20 or newer. No dependencies.
 
 ## Red metric
 
-12 traps frozen in `metric/traps.json` (sha256 in `metric/FROZEN`). Run `npm run metric`.
+15 traps frozen in `metric/traps.json` (sha256 in `metric/FROZEN`). Run `npm run metric`.
 
 | Date | Passing | Note |
 | --- | --- | --- |
@@ -33,3 +33,4 @@ Node 20 or newer. No dependencies.
 | 2026-12-13 | 9/10 | Slice 3: ledger, governance, engine abstain/conflict/dedupe/cap, run and kill. Floor raised to 9. Trap 8 waits for exports (slice 6). |
 | 2026-12-13 | 10/10 | Slice 6: exports built only from approved and auto-applied rows (trap 8). Floor raised to 10. |
 | 2026-12-13 | 12/12 | Slice 8: synthetic actuals and FVA, WMAPE and bias (traps 11 and 12, red first at 10/12). Floor raised to 12. |
+| 2026-12-14 | 15/15 | Slice 9: learning loop from seeded past events, manager-approved coefficients, out-of-sample scoring (traps 13 to 15, red first at 12/15). Floor raised to 15. |

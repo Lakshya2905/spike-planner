@@ -28,6 +28,8 @@ export function planState(L) {
   const parked = new Map(); // D30: storm rows set aside by a scenario change until re-proposed
   let killed = false;
   let scenario = 'landfall';
+  const learning = new Map(); // segment -> logged proposal (D43)
+  const coeffs = {}; // segment -> manager-approved sensitivity
   for (const e of L.events) {
     const row = rows.get(e.row_key);
     switch (e.type) {
@@ -61,11 +63,20 @@ export function planState(L) {
         scenario = e.payload.scenario;
         for (const [k, r] of rows) if (r.signal_type === 'storm') { parked.set(k, r); rows.delete(k); }
         break;
+      case 'coefficient_proposed':
+        if (!learning.has(e.payload.segment)) learning.set(e.payload.segment, e.payload);
+        break;
+      case 'coefficient_approved': {
+        const p = learning.get(e.payload.segment);
+        if (p && p.new === e.payload.new && !killed) coeffs[e.payload.segment] = e.payload.new;
+        break;
+      }
       case 'killed':
         killed = true;
+        for (const k of Object.keys(coeffs)) delete coeffs[k]; // D44: the kill switch also reverts learned coefficients
         for (const r of rows.values()) if (r.status === 'auto_applied') r.status = 'reverted'; // row_keys kept for the audit view
         break;
     }
   }
-  return { rows: [...rows.values()], killed, scenario };
+  return { rows: [...rows.values()], killed, scenario, learning: [...learning.values()], coeffs: { ...coeffs } };
 }

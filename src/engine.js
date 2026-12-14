@@ -51,11 +51,12 @@ function timingText(signal, offset, scenario) {
 }
 
 // Per signal, per cell. Missing size abstains ("needs input") instead of defaulting to a number.
-export function computeUplift(signal, sku, channel, day, scenario = signal.scenario) {
+// coeffs: manager-approved learned sensitivities keyed `${sku_id}|${type}` (D43); anything absent uses CONFIG.
+export function computeUplift(signal, sku, channel, day, scenario = signal.scenario, coeffs = {}) {
   const cls = signal.type === 'heat' || signal.type === 'storm' ? 'weather' : 'event';
   const { curve, offset } = timingKey(signal, day, scenario);
   const timing = offset === null ? undefined : CONFIG.timing_curve[curve]?.[offset];
-  const sensitivity = CONFIG.base_sensitivity[sku.id][signal.type];
+  const sensitivity = coeffs[`${sku.id}|${signal.type}`] ?? CONFIG.base_sensitivity[sku.id][signal.type];
   const missing = signal.size == null;
   const size_factor = missing ? null : signal.size / CONFIG.size_ref[signal.type];
   const proximity = CONFIG.proximity_factor[cls][channel];
@@ -121,7 +122,7 @@ export function validateSignals(signals) {
 }
 
 // D22: all proposals across signals, with conflict rows, dedupe, capacity flags and cap flags.
-export function proposeAll(signals, skus, baseline, scenario) {
+export function proposeAll(signals, skus, baseline, scenario, coeffs = {}) {
   const { signals: list, conflicts } = validateSignals(signals);
   const skuById = new Map(skus.map((k) => [k.id, k]));
   const inConflict = (s, day) => conflicts.some((c) => c.day === day && c.signals.includes(s));
@@ -129,7 +130,7 @@ export function proposeAll(signals, skus, baseline, scenario) {
   for (const s of list) {
     for (const b of baseline) {
       if (inConflict(s, b.day)) continue;
-      const r = computeUplift(s, skuById.get(b.sku_id), b.channel, b.day, s.type === 'storm' ? scenario : s.scenario);
+      const r = computeUplift(s, skuById.get(b.sku_id), b.channel, b.day, s.type === 'storm' ? scenario : s.scenario, coeffs);
       if (!r.abstain && r.pct === 0) continue;
       rows.push({ row_key: `${s.id}|${b.sku_id}|${b.channel}|${b.day}`, signal_id: s.id, signal_ids: s.signal_ids, sku_id: b.sku_id, channel: b.channel, day: b.day, ...r });
     }
@@ -257,4 +258,37 @@ export function planKpis(baseline, approvedCells, actuals, skus, actions) {
     hurting: f.hurting.length, peak_util: Math.round(peak * 100),
     prebuild_days: new Set(actions.filter((d) => d.skus.some((s) => s.prebuild)).map((d) => d.day)).size,
   };
+}
+
+// Slice 9 (D42, D45): learn sensitivities from past events. Per SKU and signal type:
+// realized sensitivity per event = realized % / (size x channel x timing x 100); new = old + alpha x (mean - old),
+// the step capped at +/- max_step of old. Fewer than min_events past events abstains. Never applies itself:
+// the result is a proposal a manager must approve (D43). eligible_auto_ceiling is a recommendation only (D45).
+export const LEARNING = Object.freeze({ alpha: 0.3, max_step: 0.25, max_step_pct: 25, min_events: 3, min_change: 0.05, eligible_min_events: 6, eligible_hit_rate: 0.75, eligible_ceiling: 8 });
+
+export function learn(history, coeffs = {}) {
+  const groups = new Map();
+  for (const h of history) {
+    const seg = `${h.sku_id}|${h.type}`;
+    if (!groups.has(seg)) groups.set(seg, []);
+    groups.get(seg).push(h);
+  }
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  return [...groups.entries()].map(([segment, hs]) => {
+    const [sku_id, type] = segment.split('|');
+    const old = coeffs[segment] ?? CONFIG.base_sensitivity[sku_id][type];
+    const n_events = new Set(hs.map((h) => h.event_id)).size;
+    const base = { segment, sku_id, type, old, n_events };
+    if (n_events < LEARNING.min_events) return { ...base, abstain: 'needs more history' };
+    const mean = (f) => hs.reduce((a, h) => a + f(h), 0) / hs.length;
+    const mean_realized = r3(mean((h) => h.realized_pct / (h.size_factor * h.proximity * h.timing * 100)));
+    const step = Math.max(-LEARNING.max_step * old, Math.min(LEARNING.max_step * old, LEARNING.alpha * (mean_realized - old)));
+    const beat = hs.filter((h) => Math.abs(h.proposed_pct - h.realized_pct) < Math.abs(h.realized_pct)).length;
+    return {
+      ...base, mean_realized, new: r3(old + step), material: Math.abs(step) >= LEARNING.min_change * old,
+      mean_error_pts: Math.round(mean((h) => h.proposed_pct - h.realized_pct) * 10) / 10,
+      beat_baseline: beat, records: hs.length,
+      eligible_auto_ceiling: n_events >= LEARNING.eligible_min_events && beat / hs.length >= LEARNING.eligible_hit_rate ? LEARNING.eligible_ceiling : null,
+    };
+  });
 }

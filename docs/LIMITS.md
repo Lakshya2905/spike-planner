@@ -23,6 +23,8 @@ The sample is "14 days in late summer" with a college football game, a pro hocke
 - The export copies text for Teams or Copilot. There is no integration with either.
 - Actuals for the back-test (FVA, WMAPE, bias) are synthetic too: built from the true signals times an illustrative realized share per signal, plus seeded noise of 4% (deviation D41). They assume the storm landed, so switching to "storm misses" is scored against a landfall that happened. A real back-test needs history across many events, not one sample fortnight.
 
+- The learning loop (deviation D42) learns from seeded synthetic past events (src/history.js), drawn from the same illustrative realized shares as the actuals, so it can only rediscover what was planted. It learns one sensitivity per SKU and signal type; size, channel and timing factors stay fixed. A real loop would learn from logged forecasts against recorded sales, per store and season.
+
 ## Red metric history
 | Date | Passing | Note |
 | --- | --- | --- |
@@ -30,3 +32,4 @@ The sample is "14 days in late summer" with a college football game, a pro hocke
 | 2026-12-13 | 9/10 | Slice 3: ledger, governance, engine abstain/conflict/dedupe/cap, run and kill. Floor raised to 9. Trap 8 waits for exports (slice 6). |
 | 2026-12-13 | 10/10 | Slice 6: exports built only from approved and auto-applied rows (trap 8). Floor raised to 10. |
 | 2026-12-13 | 12/12 | Slice 8: synthetic actuals and FVA, WMAPE and bias (traps 11 and 12, red first at 10/12). Floor raised to 12. |
+| 2026-12-14 | 15/15 | Slice 9: learning loop from seeded past events, manager-approved coefficients, out-of-sample scoring (traps 13 to 15, red first at 12/15). Floor raised to 15. |

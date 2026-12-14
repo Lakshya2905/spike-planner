@@ -90,3 +90,16 @@ export const baselineFor = (sku_id, channel, day) =>
 // the duplicate concert counts once, the minor league game drew 5,000. The storm landed.
 export const REALIZED = Object.freeze({ football_d3: 0.9, hockey_d6: 1.1, concert_a: 0.25, heat_a: 1.0, storm_d11: 0.85, minor_bb_d12: 1.0 });
 export const TRUE_INPUTS = Object.freeze({ drop: Object.freeze(['heat_b', 'concert_b']), size: Object.freeze({ minor_bb_d12: 5000 }), scenario: 'landfall', noise: 0.04 });
+
+// Slice 9 (D42): the world the history is drawn from. Same truth as REALIZED above, per signal type:
+// game days land about as modeled (football 0.9, hockey 1.1), concerts realize a quarter (the planted
+// overshoot), heat as modeled, storms 0.85. Storms are rare: 2 past events, too few to learn from.
+export const HISTORY_TRUTH = Object.freeze({
+  noise: 0.15,
+  types: Object.freeze({
+    game: Object.freeze({ events: 8, size_lo: 15000, size_hi: 60000, share: 1.0 }),
+    concert: Object.freeze({ events: 8, size_lo: 3000, size_hi: 12000, share: 0.25 }),
+    heat: Object.freeze({ events: 6, size_lo: 1, size_hi: 3, share: 1.0 }),
+    storm: Object.freeze({ events: 2, size_lo: 2, size_hi: 4, share: 0.85 }),
+  }),
+});

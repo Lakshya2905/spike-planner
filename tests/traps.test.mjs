@@ -10,9 +10,9 @@ const t = Object.fromEntries(traps.map((x) => [x.id, x.expect]));
 const sig = (id) => SIGNALS.find((s) => s.id === id);
 const sku = (id) => SKUS.find((k) => k.id === id);
 
-test('there are exactly 12 traps with unique ids', () => {
-  assert.equal(traps.length, 12);
-  assert.equal(new Set(traps.map((x) => x.id)).size, 12);
+test('there are exactly 15 traps with unique ids', () => {
+  assert.equal(traps.length, 15);
+  assert.equal(new Set(traps.map((x) => x.id)).size, 15);
 });
 
 test('planted-case answer keys match TRUTH', () => {

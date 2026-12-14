@@ -119,3 +119,17 @@ export function killedEvent(role, row_keys) {
   requirePerson(role);
   return draft('killed', role, null, { row_keys });
 }
+
+// Slice 9 (D43): learning is proposed by the engine and approved only by a manager. A coefficient
+// change moves many rows at once, so it sits above any single row: no planner, never the engine.
+export function coefficientProposedEvent(p) {
+  if (!p || p.abstain || !Number.isFinite(p.new) || !Number.isFinite(p.old)) throw new Error('coefficient proposal needs old and new values');
+  return draft('coefficient_proposed', 'engine', null, { segment: p.segment, old: p.old, new: p.new, n_events: p.n_events, mean_realized: p.mean_realized });
+}
+
+export function coefficientApprovedEvent(role, p) {
+  requirePerson(role);
+  if (role !== 'manager') throw new Error(`a ${role} cannot approve a learned coefficient; it needs a manager`);
+  if (!p || !Number.isFinite(p.new)) throw new Error('coefficient approval needs a logged proposal');
+  return draft('coefficient_approved', role, null, { segment: p.segment, old: p.old, new: p.new });
+}
